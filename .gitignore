@@ -1,0 +1,5 @@
+# Project exclude paths
+/.gradle/
+/build/
+/myapp/build/
+/myapp/build/intermediates/javac/release/compileReleaseJavaWithJavac/classes/

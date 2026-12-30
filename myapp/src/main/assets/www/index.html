@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>DM Game — Dungeon Crawler</title>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --panel: #141923;
+    --border: #2a3345;
+    --text: #e2e8f0;
+    --muted: #7c8aa5;
+    --cyan: #38bdf8;
+    --green: #4ade80;
+    --yellow: #facc15;
+    --red: #f87171;
+    --light-red: #fca5a5;
+    --magenta: #e879f9;
+    --blue: #60a5fa;
+    --accent: #1e293b;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 14px;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    height: 100vh;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+
+  .header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .hero-name {
+    font-weight: 700;
+    color: var(--cyan);
+    font-size: 15px;
+  }
+
+  .stats-row {
+    display: flex;
+    gap: 9px;
+    font-size: 12px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+
+  .stats-row strong {
+    color: var(--text);
+  }
+
+  .bars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .bar-label {
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+  }
+
+  .bar {
+    height: 8px;
+    background: #090c10;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .bar-fill {
+    height: 100%;
+    transition: width 0.2s ease;
+  }
+
+  .bar-hp { background: var(--green); }
+  .bar-hp.low { background: var(--red); }
+  .bar-mp { background: var(--blue); }
+  .bar-xp { background: var(--yellow); }
+
+  .map-panel {
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .map-pre {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    overflow-x: auto;
+    white-space: pre;
+    min-height: 54px;
+  }
+
+  .legend {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .log-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .log-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    line-height: 1.38;
+    padding-right: 4px;
+  }
+
+  .log-entry {
+    word-break: break-word;
+  }
+
+  .foe-banner {
+    background: rgba(248, 113, 113, 0.12);
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    color: var(--light-red);
+  }
+
+  .diff-badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #0c0f14;
+    vertical-align: middle;
+    margin-left: 4px;
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 8px;
+    cursor: pointer;
+    touch-action: manipulation;
+    white-space: nowrap;
+  }
+
+  button:active {
+    transform: scale(0.97);
+    filter: brightness(1.15);
+  }
+
+  button.primary { background: #1d4ed8; border-color: #3b82f6; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; }
+  button.good { background: #14532d; border-color: #22c55e; }
+  button.warn { background: #713f12; border-color: #eab308; }
+  button.magic { background: #581c87; border-color: #c084fc; }
+
+  button:disabled {
+    opacity: 0.38;
+    pointer-events: none;
+  }
+
+  .cmd-form {
+    display: flex;
+    gap: 6px;
+  }
+
+  .cmd-input {
+    flex: 1;
+    background: #090c10;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+
+  .cmd-input:focus {
+    border-color: var(--cyan);
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    width: 100%;
+    max-width: 440px;
+    max-height: 82vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .modal h3 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--cyan);
+  }
+
+  .modal-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0c0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .modal-item-meta {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .tag-pill {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-left: 4px;
+    font-weight: 700;
+    background: #1e293b;
+    color: var(--yellow);
+    border: 1px solid #334155;
+  }
+
+  .modal.wide {
+    max-width: 720px;
+    max-height: 90vh;
+  }
+
+  .b-section {
+    background: #0c0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .b-section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cyan);
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .b-row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .b-row3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  @media (max-width: 480px) {
+    .b-row3 {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .b-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .b-input, .b-select, .b-textarea {
+    width: 100%;
+    background: #141923;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+
+  .b-input:focus, .b-select:focus, .b-textarea:focus {
+    border-color: var(--cyan);
+  }
+
+  .b-textarea {
+    min-height: 48px;
+    resize: vertical;
+  }
+
+  .b-btn-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .b-btn-bar button {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .b-grid-wrap {
+    overflow-x: auto;
+  }
+
+  .b-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(58px, 1fr));
+    gap: 4px;
+    min-width: 372px;
+  }
+
+  .b-cell {
+    background: #111620;
+    border: 1px dashed #253044;
+    border-radius: 5px;
+    min-height: 52px;
+    padding: 4px;
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+  }
+
+  .b-cell.has-room {
+    background: #172030;
+    border: 1px solid #3a4a66;
+    color: var(--text);
+  }
+
+  .b-cell.selected {
+    border: 2px solid var(--cyan);
+    background: #13283d;
+  }
+
+  .b-cell.is-start {
+    box-shadow: inset 0 0 0 1px var(--green);
+  }
+
+  .b-cell-sym {
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  .b-cell-lbl {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  .b-exit-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  .b-exit-grid button {
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+
+  .b-exit-grid button.linked {
+    background: #14532d;
+    border-color: #22c55e;
+    color: #fff;
+  }
+
+  .b-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .b-status {
+    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: #0c0f14;
+  }
+
+  .b-status.ok { border-color: #22c55e; color: var(--green); }
+  .b-status.warn { border-color: #eab308; color: var(--yellow); }
+  .b-status.err { border-color: #ef4444; color: var(--light-red); }
+
+  .b-spell-card {
+    background: #141923;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="panel header">
+    <div class="header-top">
+      <div class="hero-name" id="heroName">Aldric (Warrior) Lv.1</div>
+      <div class="stats-row">
+        <span>Floor <strong id="statFloor">1/3</strong></span>
+        <span>AC <strong id="statAc">16</strong></span>
+        <span>ATK <strong id="statAtk">8 (+4)</strong></span>
+        <span>HD <strong id="statHd">1/1</strong></span>
+        <span>Gold <strong id="statGold">10</strong></span>
+        <span>Pot <strong id="statPotions">2</strong></span>
+        <span>Att <strong id="statAttuned">0/3</strong></span>
+        <span>Turn <strong id="statTurns">0</strong></span>
+      </div>
+    </div>
+    <div class="bars">
+      <div class="bar-wrap">
+        <div class="bar-label"><span>HP</span><span id="hpText">42/42</span></div>
+        <div class="bar"><div class="bar-fill bar-hp" id="hpBar" style="width:100%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>MP</span><span id="mpText">0/0</span></div>
+        <div class="bar"><div class="bar-fill bar-mp" id="mpBar" style="width:0%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>XP</span><span id="xpText">0/25</span></div>
+        <div class="bar"><div class="bar-fill bar-xp" id="xpBar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel map-panel">
+    <div class="panel-title">
+      <span id="mapTitle">Floor 1/3 Map</span>
+      <span id="roomTitle">Sunless Gatehouse</span>
+    </div>
+    <pre class="map-pre" id="mapPre"></pre>
+    <div class="legend">[@]=You [M]=Foe [B]=Boss [$]=Loot [+]=Shrine [&gt;]=Stairs [?]=Unvisited</div>
+    <div class="foe-banner" id="foeBanner" style="display:none"></div>
+  </div>
+
+  <div class="panel log-panel">
+    <div class="panel-title"><span>Dungeon Master Log</span><span>DM Basic Rules v0.3</span></div>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-grid">
+      <button id="btnNorth" onclick="runCmd('go north')">N</button>
+      <button id="btnSouth" onclick="runCmd('go south')">S</button>
+      <button id="btnEast" onclick="runCmd('go east')">E</button>
+      <button id="btnWest" onclick="runCmd('go west')">W</button>
+    </div>
+    <div class="btn-row">
+      <button class="danger" id="btnAttack" onclick="runCmd('attack')">Attack</button>
+      <button class="magic" id="btnSpells" onclick="openSpellsModal()">Spells</button>
+      <button class="good" id="btnHeal" onclick="runCmd('heal')">Heal</button>
+      <button class="warn" id="btnLoot" onclick="runCmd('loot')">Loot</button>
+      <button class="good" id="btnPray" onclick="runCmd('pray')">Pray</button>
+      <button class="primary" id="btnDescend" onclick="runCmd('descend')">Descend</button>
+      <button id="btnRest" onclick="runCmd('rest')">Rest</button>
+      <button class="warn" id="btnItems" onclick="openInventoryModal()">Items</button>
+      <button onclick="runCmd('stats')">Stats</button>
+      <button onclick="openMapsModal()">Maps</button>
+      <button class="primary" onclick="openMapBuilderModal()">Map Builder</button>
+      <button onclick="openProfilesModal()">Class</button>
+      <button class="magic" onclick="openClassBuilderModal()">Class Builder</button>
+      <button onclick="runCmd('save')">Save</button>
+      <button onclick="runCmd('load')">Load</button>
+      <button onclick="newRandomRun()">New Run</button>
+    </div>
+    <form class="cmd-form" onsubmit="submitInput(event)">
+      <input id="cmdInput" class="cmd-input" type="text" placeholder="Type command (help, attack, cast, rest, inv, mapbuilder, classbuilder...)" autocomplete="off" autocapitalize="none" />
+      <button type="submit" class="primary">Run</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+  <div class="modal" id="modalBox" onclick="event.stopPropagation()">
+    <h3 id="modalTitle">Menu</h3>
+    <div id="modalBody" style="display:flex;flex-direction:column;gap:6px;"></div>
+    <button onclick="forceCloseModal()">Close</button>
+  </div>
+</div>
+<input id="mapFileInput" type="file" accept=".json,application/json" style="display:none" onchange="handleMapFileSelected(event)" />
+<input id="profileFileInput" type="file" accept=".json,application/json" style="display:none" onchange="handleProfileFileSelected(event)" />
+
+<script>
+const SAVE_KEY = "dm_game_save_v1";
+const CUSTOM_MAPS_KEY = "dm_game_custom_maps_v1";
+const CUSTOM_PROFILES_KEY = "dm_game_custom_profiles_v1";
+const MAX_FLOORS = 3;
+const MAX_ATTUNED_ITEMS = 3;
+
+const BUNDLED_PROFILES = {
+  cleric: {
+    name: "Sera", class: "Cleric", level: 1, hp: 32, max_hp: 32, mp: 24, max_mp: 24,
+    atk: 7, potions: 3, gold: 15, xp: 0, xp_per_level: 25, hp_per_level: 8, mp_per_level: 6, atk_per_level: 2,
+    ac: 16, hit_die_size: 8, weapon_damage_type: "bludgeoning",
+    spells: [
+      { name: "Sacred Flame", cost: 5, power: 11, kind: "Damage", description: "Radiance descends upon a shadowy foe.", damage_type: "radiant" },
+      { name: "Heal Light", cost: 5, power: 18, kind: "Heal", description: "Warm golden light mends deep wounds." },
+      { name: "Smite", cost: 9, power: 20, kind: "Damage", description: "Strike with overwhelming divine force.", damage_type: "radiant" }
+    ]
+  },
+  mage: {
+    name: "Orin", class: "Mage", level: 1, hp: 24, max_hp: 24, mp: 30, max_mp: 30,
+    atk: 6, potions: 4, gold: 15, xp: 0, xp_per_level: 24, hp_per_level: 6, mp_per_level: 8, atk_per_level: 1,
+    ac: 12, hit_die_size: 6, weapon_damage_type: "bludgeoning",
+    spells: [
+      { name: "Magic Missile", cost: 5, power: 12, kind: "Damage", description: "Bolts of pure force lance toward your foe.", damage_type: "force" },
+      { name: "Firebolt", cost: 8, power: 18, kind: "Damage", description: "Hurl a searing streak of flame.", damage_type: "fire" },
+      { name: "Arcane Mend", cost: 6, power: 14, kind: "Heal", description: "Weave restorative light around your wounds." }
+    ]
+  },
+  rogue: {
+    name: "Lyra", class: "Rogue", level: 1, hp: 28, max_hp: 28, mp: 0, max_mp: 0,
+    atk: 10, potions: 2, gold: 25, xp: 0, xp_per_level: 22, hp_per_level: 7, mp_per_level: 0, atk_per_level: 3,
+    ac: 14, hit_die_size: 8, weapon_damage_type: "piercing",
+    spells: []
+  },
+  warrior: {
+    name: "Aldric", class: "Warrior", level: 1, hp: 42, max_hp: 42, mp: 0, max_mp: 0,
+    atk: 8, potions: 2, gold: 10, xp: 0, xp_per_level: 25, hp_per_level: 10, mp_per_level: 0, atk_per_level: 2,
+    ac: 16, hit_die_size: 10, weapon_damage_type: "slashing",
+    spells: []
+  }
+};
+
+const BUNDLED_FLOORS = {
+  1: {
+    floor: 1,
+    start_room: 0,
+    rooms: [
+      { id: 0, title: "Sunless Gatehouse", description: "Iron portcullis teeth hang overhead. A warm draft blows from the east.", exits: { north: 2, east: 4 }, encounter: { Empty: "Fresh scratches score the stone threshold." }, visited: true },
+      { id: 1, title: "Stairwell of Embers", description: "Spiraling stone steps descend toward a distant crimson glow.", exits: { south: 2 }, encounter: { Stairs: { next_floor: 2 } }, visited: false },
+      { id: 2, title: "Cistern Crossing", description: "Still black water mirrors the flickering torchlight.", exits: { north: 1, south: 0, east: 3 }, encounter: { Monster: { name: "Bridge Stalker", hp: 18, max_hp: 18, atk: 5, xp_reward: 20, gold_reward: 14, intro: "A gaunt ghoul crawls out from beneath the arch!", is_boss: false, ac: 12, attack_bonus: 4, cr: "1/4", cr_xp: 50, monster_type: "Undead", size: "Medium", damage_type: "slashing", immunities: ["poison"] } }, visited: false },
+      { id: 3, title: "Altar of Still Water", description: "A silver basin hums gently with restorative light.", exits: { west: 2 }, encounter: { Shrine: { heal_amount: 16, used: false } }, visited: false },
+      { id: 4, title: "Guardroom Cache", description: "Toppled weapon racks flank an unlocked iron strongbox.", exits: { west: 0 }, encounter: { Treasure: { gold: 25, potion: true, note: "You find a captain's purse and a red vial." } }, visited: false }
+    ]
+  },
+  2: {
+    floor: 2,
+    start_room: 0,
+    rooms: [
+      { id: 0, title: "Floor 2 Entrance", description: "Flickering sconces cast long shadows over damp stone.", exits: { east: 2 }, encounter: { Empty: "Cold air drifts from a nearby corridor." }, visited: true },
+      { id: 1, title: "empty room", description: "Flickering sconces cast long shadows over damp stone.", exits: { south: 2 }, encounter: { Empty: "Cold air drifts from a nearby corridor." }, visited: false },
+      { id: 2, title: "goblin  layer", description: "Flickering sconces cast long shadows over damp stone. There fire in meddle of room.", exits: { north: 1, west: 0 }, encounter: { Monster: { name: "Goblin", hp: 16, max_hp: 16, atk: 5, xp_reward: 18, gold_reward: 12, intro: "A twitchy goblin brandishes a notched scimitar!", is_boss: false, ac: 15, attack_bonus: 4, cr: "1/4", cr_xp: 50, monster_type: "Humanoid", size: "Small", damage_type: "slashing" } }, visited: false }
+    ]
+  }
+};
+
+const COLORS = {
+  Cyan: "var(--cyan)",
+  Green: "var(--green)",
+  Yellow: "var(--yellow)",
+  Red: "var(--red)",
+  LightRed: "var(--light-red)",
+  Magenta: "var(--magenta)",
+  Blue: "var(--blue)",
+  White: "var(--text)",
+  Gray: "#a3b1c6",
+  DarkGray: "var(--muted)"
+};
+
+let app = null;
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function randRange(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function rollDice(count, sides) {
+  let total = 0;
+  for (let i = 0; i < Math.max(1, count); i++) {
+    total += randRange(1, Math.max(1, sides));
+  }
+  return total;
+}
+
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function oppositeDir(dir) {
+  return { north: "south", south: "north", east: "west", west: "east" }[dir] || "east";
+}
+
+function dirDelta(dir) {
+  return { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[dir] || [0, 0];
+}
+
+// --- DM Basic Rules v0.3 helpers ---
+function proficiencyBonus(level) {
+  if (level <= 4) return 2;
+  if (level <= 8) return 3;
+  if (level <= 12) return 4;
+  if (level <= 16) return 5;
+  return 6;
+}
+
+function defaultAcForClass(cls) {
+  const c = String(cls || "").toLowerCase();
+  if (["warrior", "fighter", "paladin", "cleric"].includes(c)) return 16;
+  if (c === "rogue") return 14;
+  if (["mage", "wizard", "sorcerer"].includes(c)) return 12;
+  return 13;
+}
+
+function defaultHitDieForClass(cls) {
+  const c = String(cls || "").toLowerCase();
+  if (["warrior", "fighter", "paladin"].includes(c)) return 10;
+  if (["mage", "wizard", "sorcerer"].includes(c)) return 6;
+  return 8;
+}
+
+function defaultWeaponTypeForClass(cls) {
+  const c = String(cls || "").toLowerCase();
+  if (["cleric", "mage", "wizard"].includes(c)) return "bludgeoning";
+  if (c === "rogue") return "piercing";
+  return "slashing";
+}
+
+function crToXp(cr) {
+  const map = { "0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300, "7": 2900, "8": 3900 };
+  return map[String(cr || "").trim()] || 50;
+}
+
+function encounterDifficulty(playerLevel, crXp) {
+  let easy = 25, medium = 50, hard = 75, deadly = 100;
+  if (playerLevel === 2) [easy, medium, hard, deadly] = [50, 100, 150, 200];
+  else if (playerLevel === 3) [easy, medium, hard, deadly] = [75, 150, 225, 400];
+  else if (playerLevel === 4) [easy, medium, hard, deadly] = [125, 250, 375, 500];
+  else if (playerLevel >= 5) {
+    const extra = Math.max(0, playerLevel - 5);
+    easy = 250 + extra * 100;
+    medium = 500 + extra * 200;
+    hard = 750 + extra * 250;
+    deadly = 1100 + extra * 350;
+  }
+  const adjXp = Math.round(crXp * 1.5);
+  if (adjXp >= deadly) return { label: "DEADLY", color: "var(--red)", adjXp };
+  if (adjXp >= hard) return { label: "HARD", color: "var(--light-red)", adjXp };
+  if (adjXp >= medium) return { label: "MEDIUM", color: "var(--yellow)", adjXp };
+  if (adjXp >= easy) return { label: "EASY", color: "var(--green)", adjXp };
+  return { label: "TRIVIAL", color: "var(--cyan)", adjXp };
+}
+
+function inferSpellDamageType(spell) {
+  if (spell.damage_type) return String(spell.damage_type).toLowerCase();
+  const hay = `${spell.name || ""} ${spell.description || ""}`.toLowerCase();
+  if (hay.includes("fire") || hay.includes("flame") || hay.includes("ember")) return "fire";
+  if (hay.includes("cold") || hay.includes("frost") || hay.includes("ice")) return "cold";
+  if (hay.includes("lightning") || hay.includes("shock")) return "lightning";
+  if (hay.includes("acid")) return "acid";
+  if (hay.includes("poison") || hay.includes("venom")) return "poison";
+  if (hay.includes("necrotic") || hay.includes("decay") || hay.includes("shadow")) return "necrotic";
+  if (hay.includes("radiant") || hay.includes("sacred") || hay.includes("smite") || hay.includes("holy")) return "radiant";
+  if (hay.includes("psychic")) return "psychic";
+  return "force";
+}
+
+function applyDamageModifiers(rawDmg, damageType, resistances = [], vulnerabilities = [], immunities = []) {
+  const dt = String(damageType || "slashing").toLowerCase();
+  if (immunities.some(s => s.toLowerCase() === dt)) return { dmg: 0, tag: "IMMUNE" };
+  if (vulnerabilities.some(s => s.toLowerCase() === dt)) return { dmg: Math.max(0, rawDmg * 2), tag: "VULNERABLE" };
+  if (resistances.some(s => s.toLowerCase() === dt)) return { dmg: Math.max(1, Math.floor(rawDmg / 2)), tag: "RESISTED" };
+  return { dmg: Math.max(0, rawDmg), tag: null };
+}
+
+function ensureEnemyDefaults(e) {
+  if (!e) return e;
+  if (e.ac === undefined) e.ac = 12;
+  if (!e.cr) e.cr = "1/4";
+  if (!e.cr_xp) e.cr_xp = crToXp(e.cr);
+  if (!e.monster_type) e.monster_type = "Humanoid";
+  if (!e.size) e.size = "Medium";
+  if (!e.damage_type) e.damage_type = "slashing";
+  if (!e.attack_bonus) e.attack_bonus = Math.max(2, Math.floor((e.atk || 4) / 2) + 1);
+  if (!Array.isArray(e.resistances)) e.resistances = [];
+  if (!Array.isArray(e.vulnerabilities)) e.vulnerabilities = [];
+  if (!Array.isArray(e.immunities)) e.immunities = [];
+  if (!e.multiattack) e.multiattack = 1;
+  if (!e.regeneration) e.regeneration = 0;
+  if (!e.legendary_actions) e.legendary_actions = 0;
+  return e;
+}
+
+function ensurePlayerDefaults(p) {
+  if (!p.ac) p.ac = defaultAcForClass(p.class);
+  if (!p.hit_die_size) p.hit_die_size = defaultHitDieForClass(p.class);
+  if (!p.weapon_damage_type) p.weapon_damage_type = defaultWeaponTypeForClass(p.class);
+  if (!p.max_hit_dice) p.max_hit_dice = p.level || 1;
+  if (p.hit_dice === undefined) p.hit_dice = p.max_hit_dice;
+  if (!Array.isArray(p.inventory)) p.inventory = [];
+  if (!Array.isArray(p.attuned)) p.attuned = [];
+  if (!Array.isArray(p.spells)) p.spells = [];
+  return p;
+}
+
+function isAttuned(p, name) {
+  return (p.attuned || []).some(a => a.toLowerCase() === String(name || "").toLowerCase());
+}
+
+function effectiveAc(p) {
+  const base = p.ac || defaultAcForClass(p.class);
+  let bestArmor = 0;
+  let ringBonus = 0;
+  for (const item of p.inventory || []) {
+    if (item.kind === "Armor") bestArmor = Math.max(bestArmor, item.bonus || 0);
+    else if (item.kind === "Ring" && isAttuned(p, item.name)) ringBonus += item.bonus || 0;
+  }
+  return base + bestArmor + ringBonus;
+}
+
+function effectiveWeaponBonus(p) {
+  let bestWeapon = 0;
+  let attunedBonus = 0;
+  for (const item of p.inventory || []) {
+    if (item.kind === "Weapon") bestWeapon = Math.max(bestWeapon, item.bonus || 0);
+    else if (item.kind === "Wondrous" && item.name.toLowerCase().includes("gauntlets") && isAttuned(p, item.name)) {
+      attunedBonus += item.bonus || 0;
+    }
+  }
+  return bestWeapon + attunedBonus;
+}
+
+function effectiveAttackBonus(p) {
+  const abilityMod = Math.max(2, Math.floor((p.atk || 6) / 3));
+  return proficiencyBonus(p.level || 1) + abilityMod + effectiveWeaponBonus(p);
+}
+
+function effectiveSaveBonus(p) {
+  let bonus = proficiencyBonus(p.level || 1);
+  for (const item of p.inventory || []) {
+    if (item.kind === "Ring" && isAttuned(p, item.name)) bonus += item.bonus || 0;
+  }
+  return bonus;
+}
+
+function effectiveResistances(p) {
+  const res = [];
+  for (const item of p.inventory || []) {
+    if (isAttuned(p, item.name) && item.resistance) res.push(item.resistance);
+  }
+  return res;
+}
+
+function generateMagicItem(floor) {
+  const pool = floor >= 2 ? [
+    { name: "+1 Weapon", kind: "Weapon", bonus: 1, requires_attunement: false, description: "+1 to attack and damage rolls." },
+    { name: "+1 Armor", kind: "Armor", bonus: 1, requires_attunement: false, description: "+1 to Armor Class." },
+    { name: "Ring of Protection", kind: "Ring", bonus: 1, requires_attunement: true, description: "+1 to AC and saving throws while attuned." },
+    { name: "Ring of Fire Resistance", kind: "Ring", bonus: 0, requires_attunement: true, resistance: "fire", description: "Resistance to fire damage while attuned." },
+    { name: "Wand of Magic Missiles", kind: "Wand", bonus: 0, requires_attunement: false, charges: 7, max_charges: 7, description: "1 charge fires 3 auto-hit darts (3d4+3 force dmg)." },
+    { name: "Gauntlets of Ogre Power", kind: "Wondrous", bonus: 2, requires_attunement: true, description: "+2 to weapon attack and damage while attuned." },
+    { name: "Amulet of Health", kind: "Wondrous", bonus: 10, requires_attunement: true, description: "+10 Max HP while attuned." },
+    { name: "Potion of Vitality", kind: "Consumable", bonus: 0, requires_attunement: false, charges: 1, max_charges: 1, description: "Restores full HP and 1 Hit Die." }
+  ] : [
+    { name: "+1 Weapon", kind: "Weapon", bonus: 1, requires_attunement: false, description: "+1 to attack and damage rolls." },
+    { name: "Ring of Protection", kind: "Ring", bonus: 1, requires_attunement: true, description: "+1 to AC and saving throws while attuned." },
+    { name: "Keoghtom's Ointment", kind: "Consumable", bonus: 0, requires_attunement: false, charges: 2, max_charges: 2, description: "Restores 2d8+2 HP per dose." },
+    { name: "Wand of Magic Missiles", kind: "Wand", bonus: 0, requires_attunement: false, charges: 5, max_charges: 7, description: "1 charge fires 3 auto-hit darts (3d4+3 force dmg)." }
+  ];
+  return deepClone(pick(pool));
+}
+
+function makeEnemy(name, size, monster_type, cr, ac, hp, attack_bonus, atk, damage_type, xp_reward, gold_reward, intro, is_boss, extra = {}) {
+  return ensureEnemyDefaults({
+    name, size, monster_type, cr, cr_xp: crToXp(cr), ac, hp, max_hp: hp,
+    attack_bonus, atk, damage_type, xp_reward, gold_reward, intro, is_boss,
+    ...extra
+  });
+}
+
+function generateMonster(floor, isBoss) {
+  if (isBoss) {
+    if (floor >= MAX_FLOORS) {
+      return makeEnemy(
+        "Ash Warden (Young Green Dragon)", "Large", "Dragon", "8", 17, 92, 7, 11, "piercing", 90, 120,
+        "Emerald-ash scales gleam in the brazier light as the dragon coils around the vault.", true,
+        {
+          immunities: ["poison"],
+          multiattack: 2,
+          legendary_actions: 1,
+          recharge: {
+            name: "Poison Breath", min_roll: 5, charged: true, save_stat: "CON", save_dc: 14,
+            dice_count: 4, dice_sides: 6, damage_type: "poison",
+            description: "A billowing cloud of acrid green gas floods the chamber!"
+          }
+        }
+      );
+    }
+    if (floor === 1) {
+      return pick([
+        makeEnemy("Bugbear", "Medium", "Humanoid", "1", 16, 27, 4, 9, "piercing", 35, 30, "A hulking bugbear emerges with a spiked morningstar!", true),
+        makeEnemy("Ghoul", "Medium", "Undead", "1", 12, 22, 4, 7, "slashing", 35, 28, "A gaunt ghoul clicks its blackened claws hungrily.", true, { immunities: ["poison"] }),
+        makeEnemy("Animated Armor", "Medium", "Construct", "1", 18, 33, 4, 5, "bludgeoning", 40, 36, "Empty plate armor clanks to life and raises steel gauntlets.", true, { multiattack: 2, immunities: ["poison", "psychic"] })
+      ]);
+    }
+    return pick([
+      makeEnemy("Ogre", "Large", "Giant", "2", 11, 48, 6, 12, "bludgeoning", 50, 50, "A ten-foot ogre drags a splintered greatclub across the stone.", true),
+      makeEnemy("Gargoyle", "Medium", "Elemental", "2", 15, 42, 4, 6, "slashing", 50, 48, "A horned statue peels itself off the archway with a stony rasp.", true, { multiattack: 2, resistances: ["bludgeoning", "piercing", "slashing"], immunities: ["poison"] }),
+      makeEnemy("Nothic", "Medium", "Aberration", "2", 15, 40, 4, 6, "slashing", 50, 52, "A single baleful green eye locks onto your soul from the darkness.", true, {
+        multiattack: 2,
+        recharge: {
+          name: "Rotting Gaze", min_roll: 5, charged: true, save_stat: "CON", save_dc: 12,
+          dice_count: 3, dice_sides: 6, damage_type: "necrotic",
+          description: "A sickening beam of decay surges from the Nothic's eye!"
+        }
+      })
+    ]);
+  }
+
+  if (floor === 1) {
+    return pick([
+      makeEnemy("Goblin", "Small", "Humanoid", "1/4", 15, randRange(7, 10), 4, 5, "slashing", 16, 10, "A twitchy goblin brandishes a notched scimitar!", false),
+      makeEnemy("Skeleton", "Medium", "Undead", "1/4", 13, 13, 4, 5, "piercing", 16, 12, "Dry bones clatter together as a rusted shortsword rises.", false, { vulnerabilities: ["bludgeoning"], immunities: ["poison"] }),
+      makeEnemy("Zombie", "Medium", "Undead", "1/4", 8, 22, 3, 4, "bludgeoning", 18, 8, "A rotting corpse shambles forward, jaw slack and relentless.", false, { immunities: ["poison"], undead_fortitude: true }),
+      makeEnemy("Cultist", "Medium", "Humanoid", "1/8", 12, 9, 3, 4, "slashing", 14, 11, "A hooded cultist chants behind an iron censer!", false),
+      makeEnemy("Bandit", "Medium", "Humanoid", "1/8", 12, 11, 3, 5, "slashing", 14, 15, "A scarred cutthroat steps out from behind a pillar.", false)
+    ]);
+  }
+  if (floor === 2) {
+    return pick([
+      makeEnemy("Orc", "Medium", "Humanoid", "1/2", 13, 18, 5, 9, "slashing", 24, 18, "An orc roars and charges with a heavy greataxe!", false),
+      makeEnemy("Hobgoblin", "Medium", "Humanoid", "1/2", 18, 15, 3, 6, "slashing", 24, 22, "A disciplined hobgoblin levels shield and longsword.", false),
+      makeEnemy("Gnoll", "Medium", "Humanoid", "1/2", 15, 22, 4, 6, "piercing", 24, 16, "A hyena-headed gnoll cackles as it levels a jagged spear.", false),
+      makeEnemy("Giant Spider", "Large", "Beast", "1", 14, 26, 5, 7, "piercing", 30, 18, "A bloated spider drops silently from overhead webbing.", false, {
+        recharge: {
+          name: "Venom Bite", min_roll: 5, charged: true, save_stat: "CON", save_dc: 11,
+          dice_count: 2, dice_sides: 8, damage_type: "poison",
+          description: "Dripping fangs snap toward your throat!"
+        }
+      })
+    ]);
+  }
+  return pick([
+    makeEnemy("Mummy", "Medium", "Undead", "3", 11, 48, 5, 9, "bludgeoning", 40, 38, "Linens smelling of myrrh unwrap around blackened fists.", false, { vulnerabilities: ["fire"], immunities: ["necrotic", "poison"], resistances: ["bludgeoning", "piercing", "slashing"] }),
+    makeEnemy("Hell Hound", "Medium", "Fiend", "3", 15, 42, 5, 8, "piercing", 40, 35, "A soot-black hound bares fangs glowing like hot coals.", false, {
+      immunities: ["fire"],
+      recharge: {
+        name: "Fire Breath", min_roll: 5, charged: true, save_stat: "DEX", save_dc: 12,
+        dice_count: 3, dice_sides: 6, damage_type: "fire",
+        description: "The hound inhales and unleashes a cone of searing flame!"
+      }
+    }),
+    makeEnemy("Wight", "Medium", "Undead", "3", 14, 42, 4, 7, "necrotic", 40, 40, "Cold eyes flare inside a hollow-cheeked helm.", false, { multiattack: 2, resistances: ["necrotic"], immunities: ["poison"] }),
+    makeEnemy("Troll", "Large", "Giant", "5", 15, 58, 7, 8, "slashing", 48, 45, "A lanky green troll snaps its jaws as wounds knit shut.", false, { multiattack: 2, regeneration: 6 })
+  ]);
+}
+
+function generateFloor(floor) {
+  const titles = ["Torchlit Threshold", "Sunken Watchroom", "Reliquary Alcove", "Fountain of Cinders", "Collapsed Gallery", "Whispering Cistern", "Charred Armory", "Hollow Ossuary", "Mossy Cloister", "Vault of Echoes"];
+  const descriptions = [
+    "Rain drips down mossy flagstones while iron sconces flicker.",
+    "Broken spears litter a flooded guard post.",
+    "Dusty velvet drapes hide cracked marble pillars.",
+    "Warm silver water pools inside a shallow stone basin.",
+    "Shattered statues lean against soot-blackened arches.",
+    "Cold mist hugs the floor and swallows your footsteps."
+  ];
+  const flavors = [
+    "Wall carving: 'Feed the flame or feed the dark.'",
+    "Old bootprints vanish into a pile of damp ash.",
+    "A distant chain rattles, then falls silent."
+  ];
+  const total = randRange(5, 7);
+  const rooms = [];
+  for (let id = 0; id < total; id++) {
+    rooms.push({
+      id,
+      title: id === 0 ? `Floor ${floor} Entrance` : pick(titles),
+      description: pick(descriptions),
+      exits: {},
+      encounter: { Empty: pick(flavors) },
+      visited: id === 0
+    });
+  }
+  for (let i = 1; i < total; i++) {
+    const dir = i % 2 === 0 ? "north" : "east";
+    rooms[i - 1].exits[dir] = i;
+    rooms[i].exits[oppositeDir(dir)] = i - 1;
+  }
+  const last = total - 1;
+  if (floor >= MAX_FLOORS) {
+    rooms[last].title = "Vault of the Ash Warden";
+    rooms[last].description = "Tall braziers roar to life. Acrid green mist curls across a mountain of bone.";
+    rooms[last].encounter = { Monster: generateMonster(floor, true) };
+  } else {
+    rooms[last].title = `Floor ${floor} Descent`;
+    rooms[last].encounter = { Stairs: { next_floor: floor + 1 } };
+    if (last > 1) {
+      rooms[last - 1].encounter = { Monster: generateMonster(floor, true) };
+    }
+  }
+  let placedShrine = false;
+  for (let id = 1; id < total; id++) {
+    if (id === last || rooms[id].encounter.Monster) continue;
+    const roll = randRange(1, 100);
+    if (roll <= 45) {
+      rooms[id].encounter = { Monster: generateMonster(floor, false) };
+    } else if (roll <= 75) {
+      rooms[id].encounter = {
+        Treasure: { gold: randRange(12, 26) + (floor - 1) * 8, potion: randRange(1, 100) <= 65, note: "You pry open a brass-bound strongbox." }
+      };
+    } else if (!placedShrine) {
+      placedShrine = true;
+      rooms[id].encounter = { Shrine: { heal_amount: 14 + (floor - 1) * 5, used: false } };
+    }
+  }
+  return rooms;
+}
+
+function loadStoredCustomProfiles() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_PROFILES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveStoredCustomProfiles(profiles) {
+  localStorage.setItem(CUSTOM_PROFILES_KEY, JSON.stringify(profiles));
+}
+
+function slugifyClassKey(name) {
+  return String(name || "custom").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "custom";
+}
+
+function getAllProfiles() {
+  const all = {};
+  for (const [k, v] of Object.entries(BUNDLED_PROFILES)) all[k] = { ...deepClone(v), _custom: false };
+  for (const [k, v] of Object.entries(loadStoredCustomProfiles())) all[k] = { ...deepClone(v), _custom: true };
+  return all;
+}
+
+function makePlayerFromProfile(key) {
+  const all = getAllProfiles();
+  const prof = deepClone(all[key] || all.warrior || BUNDLED_PROFILES.warrior);
+  delete prof._custom;
+  return ensurePlayerDefaults({ ...prof, floor: 1, current_room: 0, turns: 0, hit_dice: prof.level || 1, max_hit_dice: prof.level || 1, inventory: [], attuned: [] });
+}
+
+function xpThreshold(p) {
+  return p.level * Math.max(1, p.xp_per_level || 25);
+}
+
+function pushLog(text, color = "White") {
+  app.log.push({ text, color });
+  if (app.log.length > 200) app.log.splice(0, app.log.length - 200);
+}
+
+function gainXp(amount) {
+  const p = app.state.player;
+  p.xp += amount;
+  while (p.xp >= xpThreshold(p)) {
+    p.level += 1;
+    p.max_hp += p.hp_per_level || 8;
+    p.hp = p.max_hp;
+    p.max_mp += p.mp_per_level || 0;
+    p.mp = p.max_mp;
+    p.atk += p.atk_per_level || 2;
+    p.max_hit_dice = (p.max_hit_dice || 1) + 1;
+    p.hit_dice = p.max_hit_dice;
+    const mpNote = p.mp_per_level > 0 ? `, +${p.mp_per_level} Max MP` : "";
+    pushLog(`[DM] LEVEL UP! ${p.name} (${p.class}) reaches Level ${p.level}! (+${p.hp_per_level} Max HP${mpNote}, +${p.atk_per_level} ATK, Prof +${proficiencyBonus(p.level)}, full restore)`, "Yellow");
+  }
+}
+
+function loadStoredCustomMaps() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_MAPS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveStoredCustomMaps(maps) {
+  localStorage.setItem(CUSTOM_MAPS_KEY, JSON.stringify(maps));
+}
+
+function validateCustomFloor(map) {
+  if (!map || !Array.isArray(map.rooms) || map.rooms.length === 0) {
+    return "Floor map has no rooms array.";
+  }
+  const startRoom = map.start_room ?? 0;
+  if (typeof startRoom !== "number" || startRoom < 0 || startRoom >= map.rooms.length) {
+    return `Invalid start_room ${startRoom} (must be 0..${map.rooms.length - 1}).`;
+  }
+  const count = map.rooms.length;
+  for (let i = 0; i < count; i++) {
+    const room = map.rooms[i];
+    if (!room || room.id !== i) return `Room at index ${i} must have id ${i}.`;
+    if (!room.exits || typeof room.exits !== "object") return `Room ${i} is missing exits object.`;
+    for (const [dir, target] of Object.entries(room.exits)) {
+      if (typeof target !== "number" || target < 0 || target >= count) {
+        return `Room ${i} exit '${dir}' points to missing room ${target}.`;
+      }
+    }
+    if (!room.encounter || typeof room.encounter !== "object") {
+      room.encounter = { Empty: "An eerie silence fills the room." };
+    }
+    if (room.encounter.Monster) ensureEnemyDefaults(room.encounter.Monster);
+    if (!room.title) room.title = `Room ${i}`;
+    if (!room.description) room.description = "Cold stone surrounds you.";
+  }
+  map.start_room = startRoom;
+  map.rooms[startRoom].visited = true;
+  return null;
+}
+
+function getFloorMap(floorNum) {
+  const custom = loadStoredCustomMaps();
+  if (custom[floorNum]) {
+    const m = deepClone(custom[floorNum]);
+    m.rooms.forEach(r => { if (r.encounter && r.encounter.Monster) ensureEnemyDefaults(r.encounter.Monster); });
+    return { map: m, source: "custom" };
+  }
+  if (BUNDLED_FLOORS[floorNum]) {
+    const m = deepClone(BUNDLED_FLOORS[floorNum]);
+    m.rooms.forEach(r => { if (r.encounter && r.encounter.Monster) ensureEnemyDefaults(r.encounter.Monster); });
+    return { map: m, source: "bundled" };
+  }
+  return null;
+}
+
+function computeMaxFloors() {
+  const customKeys = Object.keys(loadStoredCustomMaps()).map(Number).filter(n => n > 0);
+  const bundledKeys = Object.keys(BUNDLED_FLOORS).map(Number).filter(n => n > 0);
+  return Math.max(MAX_FLOORS, ...customKeys, ...bundledKeys);
+}
+
+function initGame(useCustomMaps = true, profileKey = "warrior") {
+  const player = makePlayerFromProfile(profileKey);
+  const floor1Entry = useCustomMaps ? getFloorMap(1) : null;
+  const rooms = floor1Entry ? floor1Entry.map.rooms : generateFloor(1);
+  if (floor1Entry) player.current_room = floor1Entry.map.start_room || 0;
+  const maxFloors = computeMaxFloors();
+  app = {
+    state: { player, rooms, max_floors: maxFloors, use_custom_maps: useCustomMaps },
+    log: [],
+    game_over: false,
+    victory: false
+  };
+  pushLog(`[DM] Welcome, ${player.name} (${player.class}). Descend ${app.state.max_floors} floors and defeat the Ash Warden!`, "Cyan");
+  pushLog(`[DM] Upgraded with DM Basic Rules v0.3 (AC, d20+bonus, CR difficulty, magic items, short rests).`, "Gray");
+  if (floor1Entry) {
+    const label = floor1Entry.source === "custom" ? "custom imported" : "bundled";
+    pushLog(`[DM] Loaded ${label} Floor 1 (${rooms.length} rooms).`, "Green");
+  } else {
+    pushLog(`[DM] Generated new random dungeon run.`, "Green");
+  }
+  logCurrentRoom();
+  render();
+}
+
+function newRandomRun() {
+  const cls = app ? app.state.player.class.toLowerCase() : "warrior";
+  initGame(false, cls);
+}
+
+function logCurrentRoom() {
+  const p = app.state.player;
+  const room = app.state.rooms[p.current_room];
+  const dirs = Object.keys(room.exits).sort().join(", ");
+  pushLog(`— Floor ${p.floor} | ${room.title} (Exits: ${dirs})`, "White");
+  pushLog(room.description, "Gray");
+  const enc = room.encounter;
+  if (enc.Empty !== undefined) {
+    pushLog(`[DM] ${enc.Empty}`, "DarkGray");
+  } else if (enc.Treasure) {
+    pushLog(`[DM] Treasure glints here! Tap Loot.`, "Yellow");
+  } else if (enc.Shrine) {
+    pushLog(enc.Shrine.used ? "[DM] The shrine basin is cold and spent." : "[DM] A healing shrine hums softly. Tap Pray.", enc.Shrine.used ? "DarkGray" : "Green");
+  } else if (enc.Stairs) {
+    pushLog(`[DM] Stairs lead down to Floor ${enc.Stairs.next_floor}. Tap Descend.`, "Cyan");
+  } else if (enc.Monster) {
+    const e = ensureEnemyDefaults(enc.Monster);
+    if (e.hp > 0) {
+      const diff = encounterDifficulty(p.level, e.cr_xp);
+      pushLog(`[DM] ${e.is_boss ? "[BOSS] " : ""}${e.name} [${diff.label}] (${e.size} ${e.monster_type}, CR ${e.cr}, AC ${e.ac}, ${e.hp}/${e.max_hp} HP, adj ${diff.adjXp} XP) — ${e.intro}`, "Red");
+    } else {
+      pushLog("[DM] Only fallen gear remains here.", "DarkGray");
+    }
+  }
+}
+
+function enemyTurn(enemy) {
+  ensureEnemyDefaults(enemy);
+  const p = app.state.player;
+  if (enemy.hp <= 0) return;
+
+  // 1. Regeneration (e.g., Troll; halted by fire/acid)
+  if (enemy.regeneration > 0) {
+    if (enemy.regen_suppressed) {
+      pushLog(`[DM] ${enemy.name}'s regeneration is suppressed this turn!`, "Yellow");
+      enemy.regen_suppressed = false;
+    } else if (enemy.hp < enemy.max_hp) {
+      const before = enemy.hp;
+      enemy.hp = Math.min(enemy.max_hp, enemy.hp + enemy.regeneration);
+      pushLog(`[DM] ${enemy.name} regenerates ${enemy.hp - before} HP (${enemy.hp}/${enemy.max_hp})!`, "LightRed");
+    }
+  }
+
+  // 2. Recharge X-Y ability with Saving Throw
+  let usedRecharge = false;
+  if (enemy.recharge) {
+    const rech = enemy.recharge;
+    if (!rech.charged) {
+      const d6 = randRange(1, 6);
+      if (d6 >= rech.min_roll) {
+        rech.charged = true;
+        pushLog(`[DM] ${enemy.name}'s ${rech.name} recharged! (d6=${d6})`, "LightRed");
+      }
+    }
+    if (rech.charged && randRange(1, 100) <= 65) {
+      rech.charged = false;
+      usedRecharge = true;
+      const saveRoll = randRange(1, 20);
+      const saveBonus = effectiveSaveBonus(p);
+      const saveTotal = saveRoll + saveBonus;
+      const saved = saveTotal >= rech.save_dc;
+      const raw = rollDice(rech.dice_count, rech.dice_sides);
+      const afterSave = saved ? Math.max(1, Math.floor(raw / 2)) : raw;
+      const mod = applyDamageModifiers(afterSave, rech.damage_type, effectiveResistances(p));
+      p.hp -= mod.dmg;
+      const tagNote = mod.tag ? ` [${mod.tag}]` : "";
+      pushLog(`[DM] ${enemy.name} uses ${rech.name}! ${rech.description} (${rech.save_stat} save: d20(${saveRoll})+${saveBonus}=${saveTotal} vs DC ${rech.save_dc} -> ${saved ? "HALF" : "FAIL"}) ${mod.dmg} ${rech.damage_type} dmg${tagNote} (HP ${Math.max(0, p.hp)}/${p.max_hp})`, "LightRed");
+    }
+  }
+
+  // 3. Standard attacks / Multiattack vs player AC
+  if (!usedRecharge && p.hp > 0) {
+    const attacks = enemy.multiattack || 1;
+    if (attacks > 1) pushLog(`[DM] ${enemy.name} unleashes Multiattack (${attacks} strikes)!`, "LightRed");
+    const pAc = effectiveAc(p);
+    const pRes = effectiveResistances(p);
+    for (let i = 0; i < attacks; i++) {
+      if (p.hp <= 0) break;
+      const roll = randRange(1, 20);
+      const total = roll + enemy.attack_bonus;
+      if (roll === 1 || (roll !== 20 && total < pAc)) {
+        pushLog(`[DM] ${enemy.name} misses! (d20(${roll})+${enemy.attack_bonus}=${total} vs AC ${pAc})`, "DarkGray");
+      } else {
+        const crit = roll === 20;
+        const base = Math.max(1, enemy.atk + randRange(-2, 2));
+        const raw = crit ? base * 2 : base;
+        const mod = applyDamageModifiers(raw, enemy.damage_type, pRes);
+        p.hp -= mod.dmg;
+        const tagNote = mod.tag ? ` [${mod.tag}]` : "";
+        pushLog(`[DM] ${crit ? "CRIT! " : ""}${enemy.name} hits for ${mod.dmg} ${enemy.damage_type} dmg${tagNote}! (d20(${roll})+${enemy.attack_bonus}=${total} vs AC ${pAc}, HP ${Math.max(0, p.hp)}/${p.max_hp})`, "LightRed");
+      }
+    }
+  }
+
+  if (p.hp <= 0) {
+    app.game_over = true;
+    pushLog(`[DM] YOU FALL on Floor ${p.floor}. Tap Load or New Run.`, "Red");
+  }
+}
+
+function applyDamageToEnemy(enemy, rawDmg, damageType, crit, prefix, color) {
+  ensureEnemyDefaults(enemy);
+  const p = app.state.player;
+  const mod = applyDamageModifiers(rawDmg, damageType, enemy.resistances, enemy.vulnerabilities, enemy.immunities);
+  if (["fire", "acid"].includes(String(damageType).toLowerCase())) {
+    enemy.regen_suppressed = true;
+  }
+  enemy.hp -= mod.dmg;
+  const tagNote = mod.tag ? ` [${mod.tag}]` : "";
+
+  // Undead Fortitude (Zombie)
+  if (enemy.hp <= 0 && enemy.undead_fortitude && !crit && String(damageType).toLowerCase() !== "radiant") {
+    const dc = 5 + mod.dmg;
+    const save = randRange(1, 20) + 3;
+    if (save >= dc) {
+      enemy.hp = 1;
+      pushLog(`[DM] ${prefix}${enemy.name} for ${mod.dmg} ${damageType} dmg${tagNote}, but Undead Fortitude holds! (CON ${save} vs DC ${dc}, 1 HP left)`, "Yellow");
+    }
+  }
+
+  if (enemy.hp > 0) {
+    pushLog(`[DM] ${prefix}${enemy.name} for ${mod.dmg} ${damageType} dmg${tagNote}! (${enemy.hp}/${enemy.max_hp} HP left)`, color);
+    const tryLegendary = enemy.legendary_actions > 0 && randRange(1, 100) <= 35;
+    enemyTurn(enemy);
+    if (tryLegendary && !app.game_over) {
+      const roll = randRange(1, 20);
+      const total = roll + 6;
+      if (roll === 20 || (roll !== 1 && total >= effectiveAc(p))) {
+        const ldmg = randRange(3, 6);
+        p.hp -= ldmg;
+        pushLog(`[DM] [LEGENDARY] Tail sweep catches you for ${ldmg} bludgeoning dmg! (HP ${Math.max(0, p.hp)}/${p.max_hp})`, "Magenta");
+        if (p.hp <= 0) {
+          app.game_over = true;
+          pushLog(`[DM] YOU FALL on Floor ${p.floor}. Tap Load or New Run.`, "Red");
+        }
+      }
+    }
+  } else {
+    pushLog(`[DM] ${prefix}${enemy.name} for ${mod.dmg} ${damageType} dmg${tagNote}! (0/${enemy.max_hp} HP)`, color);
+    handleEnemyDefeat(enemy);
+  }
+}
+
+function handleEnemyDefeat(enemy) {
+  const p = app.state.player;
+  p.gold += enemy.gold_reward;
+  pushLog(`[DM] ${enemy.name} defeated! +${enemy.xp_reward} XP, +${enemy.gold_reward} gold.`, "Green");
+  if (enemy.is_boss || randRange(1, 100) <= 18) {
+    const item = generateMagicItem(p.floor);
+    p.inventory.push(item);
+    pushLog(`[DM] ${enemy.name} dropped a magic item: ${item.name}! (${item.description})`, "Yellow");
+  }
+  gainXp(enemy.xp_reward);
+  if (enemy.is_boss && p.floor >= app.state.max_floors) {
+    app.game_over = true;
+    app.victory = true;
+    pushLog(`[DM] VICTORY in ${p.turns} turns with ${p.gold} gold!`, "Yellow");
+  }
+}
+
+function attuneItem(query) {
+  const p = app.state.player;
+  const item = p.inventory.find(i => i.name.toLowerCase().includes(query.toLowerCase()));
+  if (!item) return { ok: false, msg: `No item matching '${query}' in inventory.` };
+  if (!item.requires_attunement) return { ok: false, msg: `'${item.name}' does not require attunement (already active).` };
+  if (isAttuned(p, item.name)) return { ok: false, msg: `Already attuned to '${item.name}'.` };
+  if (p.attuned.length >= MAX_ATTUNED_ITEMS) return { ok: false, msg: `Attunement cap reached (${p.attuned.length}/${MAX_ATTUNED_ITEMS}). Unattune an item first.` };
+  p.attuned.push(item.name);
+  if (item.name.toLowerCase().includes("amulet of health")) {
+    p.max_hp += item.bonus;
+    p.hp = Math.min(p.max_hp, p.hp + item.bonus);
+  }
+  return { ok: true, msg: `Attuned to ${item.name} (${p.attuned.length}/${MAX_ATTUNED_ITEMS}). ${item.description}` };
+}
+
+function unattuneItem(query) {
+  const p = app.state.player;
+  const idx = p.attuned.findIndex(a => a.toLowerCase().includes(query.toLowerCase()));
+  if (idx === -1) return { ok: false, msg: `Not attuned to any item matching '${query}'.` };
+  const removed = p.attuned.splice(idx, 1)[0];
+  if (removed.toLowerCase().includes("amulet of health")) {
+    const item = p.inventory.find(i => i.name === removed);
+    if (item) {
+      p.max_hp = Math.max(1, p.max_hp - item.bonus);
+      p.hp = Math.min(p.hp, p.max_hp);
+    }
+  }
+  return { ok: true, msg: `Unattuned from ${removed} (${p.attuned.length}/${MAX_ATTUNED_ITEMS}).` };
+}
+
+function runCmd(raw) {
+  const cmd = String(raw || "").trim();
+  if (!cmd) return;
+  pushLog(`> ${cmd}`, "Blue");
+
+  const parts = cmd.split(/\s+/);
+  const verb = (parts[0] || "").toLowerCase();
+  const arg = parts[1] || "";
+  const rest = cmd.slice(parts[0].length).trim();
+  const p = app.state.player;
+  const room = app.state.rooms[p.current_room];
+
+  if (app.game_over && !["load", "new", "reset"].includes(verb)) {
+    pushLog("[DM] Game ended. Tap Load or New Run.", "Yellow");
+    render();
+    return;
+  }
+
+  switch (verb) {
+    case "help":
+      [
+        "go <n|s|e|w> - Move | look - Describe room | stats - Character sheet",
+        "attack - d20+bonus vs AC | spells / cast <spell> | heal - Potion",
+        "rest - Short Rest (spend Hit Die, recharge wands)",
+        "inv - Magic items | attune <item> / unattune <item> (max 3) | use <item>",
+        "loot - Treasure | pray - Shrine | descend - Next floor",
+        "save / load | maps / mapbuilder | profiles / loadprofile <class> / classbuilder | reset"
+      ].forEach(line => pushLog(`  ${line}`, "Cyan"));
+      break;
+    case "stats":
+    case "sheet": {
+      const res = effectiveResistances(p);
+      pushLog(`[DM] ${p.name} (${p.class}) — Lv.${p.level} | Prof +${proficiencyBonus(p.level)} | AC ${effectiveAc(p)} | ATK ${p.atk + effectiveWeaponBonus(p)} (+${effectiveAttackBonus(p)} to hit, ${p.weapon_damage_type}) | HD ${p.hit_dice}/${p.max_hit_dice} (d${p.hit_die_size})`, "Cyan");
+      if (res.length) pushLog(`  Resistances: ${res.join(", ")}`, "Green");
+      pushLog(`  Attuned (${p.attuned.length}/${MAX_ATTUNED_ITEMS}): ${p.attuned.length ? p.attuned.join(", ") : "none"}`, "Yellow");
+      break;
+    }
+    case "inv":
+    case "inventory":
+    case "bag":
+      if (!p.inventory.length) {
+        pushLog(`[DM] No magic items yet. (Potions: ${p.potions}, Gold: ${p.gold})`, "Yellow");
+      } else {
+        pushLog(`[DM] Magic Items (Attuned ${p.attuned.length}/${MAX_ATTUNED_ITEMS}):`, "Cyan");
+        p.inventory.forEach(item => {
+          const tag = isAttuned(p, item.name) ? " [ATTUNED]" : (item.requires_attunement ? " [attune]" : "");
+          const chg = item.max_charges ? ` (${item.charges}/${item.max_charges} charges)` : "";
+          pushLog(`  ${item.name}${tag}${chg} — ${item.description}`, "White");
+        });
+      }
+      break;
+    case "attune":
+    case "equip": {
+      if (!rest) { pushLog("[DM] Usage: attune <item name>", "Yellow"); break; }
+      const res = attuneItem(rest);
+      pushLog(`[DM] ${res.msg}`, res.ok ? "Green" : "Yellow");
+      break;
+    }
+    case "unattune": {
+      if (!rest) { pushLog("[DM] Usage: unattune <item name>", "Yellow"); break; }
+      const res = unattuneItem(rest);
+      pushLog(`[DM] ${res.msg}`, res.ok ? "Green" : "Yellow");
+      break;
+    }
+    case "use": {
+      if (!rest) { pushLog("[DM] Usage: use <magic item name>", "Yellow"); break; }
+      const idx = p.inventory.findIndex(i => i.name.toLowerCase().includes(rest.toLowerCase()));
+      if (idx === -1) { pushLog(`[DM] No item matching '${rest}'.`, "Yellow"); break; }
+      const item = p.inventory[idx];
+      if (item.kind === "Wand") {
+        if ((item.charges || 0) <= 0) {
+          pushLog(`[DM] ${item.name} has no charges left! Take a rest.`, "Yellow");
+          break;
+        }
+        const foe = room.encounter.Monster;
+        if (!foe || foe.hp <= 0) { pushLog("[DM] No enemy here to target.", "Yellow"); break; }
+        p.turns += 1;
+        item.charges -= 1;
+        const dmg = rollDice(3, 4) + 3;
+        applyDamageToEnemy(foe, dmg, "force", false, `${item.name} fires 3 auto-hit darts at `, "Magenta");
+        if (item.charges === 0 && randRange(1, 20) === 1) {
+          pushLog(`[DM] ${item.name} crumbles into ash!`, "Red");
+          p.inventory.splice(idx, 1);
+        }
+      } else if (item.kind === "Consumable") {
+        p.turns += 1;
+        item.charges = (item.charges ?? 1) - 1;
+        if (item.name.toLowerCase().includes("vitality")) {
+          const before = p.hp;
+          p.hp = p.max_hp;
+          p.hit_dice = Math.min(p.max_hit_dice, p.hit_dice + 1);
+          pushLog(`[DM] Drank ${item.name}! (+${p.hp - before} HP, full restore, +1 Hit Die)`, "Green");
+        } else {
+          const heal = rollDice(2, 8) + 2;
+          const before = p.hp;
+          p.hp = Math.min(p.max_hp, p.hp + heal);
+          pushLog(`[DM] Applied ${item.name} (+${p.hp - before} HP, ${p.hp}/${p.max_hp} HP, ${Math.max(0, item.charges)} dose(s) left).`, "Green");
+        }
+        if (item.charges <= 0) p.inventory.splice(idx, 1);
+      } else {
+        pushLog(`[DM] '${item.name}' is passive (or use 'attune').`, "Yellow");
+      }
+      break;
+    }
+    case "rest":
+    case "shortrest": {
+      if (room.encounter.Monster && room.encounter.Monster.hp > 0) {
+        pushLog("[DM] Can't take a short rest while a monster is in the room!", "Red");
+        break;
+      }
+      p.turns += 1;
+      let didAnything = false;
+      if (p.hit_dice > 0 && p.hp < p.max_hp) {
+        p.hit_dice -= 1;
+        const heal = randRange(1, Math.max(6, p.hit_die_size)) + proficiencyBonus(p.level);
+        const before = p.hp;
+        p.hp = Math.min(p.max_hp, p.hp + heal);
+        pushLog(`[DM] Short Rest: spent 1d${p.hit_die_size} Hit Die (+${p.hp - before} HP, ${p.hp}/${p.max_hp}, HD ${p.hit_dice}/${p.max_hit_dice}).`, "Green");
+        didAnything = true;
+      }
+      if (p.max_mp > 0 && p.mp < p.max_mp) {
+        const prev = p.mp;
+        p.mp = Math.min(p.max_mp, p.mp + Math.max(4, Math.floor(p.max_mp / 2)));
+        pushLog(`[DM] Recovered ${p.mp - prev} MP (${p.mp}/${p.max_mp}).`, "Cyan");
+        didAnything = true;
+      }
+      for (const item of p.inventory) {
+        if (item.kind === "Wand" && item.max_charges && item.charges < item.max_charges) {
+          const gained = randRange(1, 6) + 1;
+          item.charges = Math.min(item.max_charges, item.charges + gained);
+          pushLog(`[DM] ${item.name} regains charges (${item.charges}/${item.max_charges}).`, "Magenta");
+          didAnything = true;
+        }
+      }
+      if (!didAnything) {
+        pushLog(`[DM] You rest briefly. (HP ${p.hp}/${p.max_hp}, HD ${p.hit_dice}/${p.max_hit_dice})`, "Gray");
+      }
+      break;
+    }
+    case "maps":
+    case "loadmap":
+      openMapsModal();
+      render();
+      return;
+    case "mapbuilder":
+    case "buildmap":
+      openMapBuilderModal();
+      render();
+      return;
+    case "classbuilder":
+    case "buildclass":
+      openClassBuilderModal();
+      render();
+      return;
+    case "look":
+      logCurrentRoom();
+      break;
+    case "reset":
+    case "new":
+      newRandomRun();
+      return;
+    case "save":
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(app.state));
+        pushLog("[DM] Saved game to device storage.", "Green");
+      } catch (e) {
+        pushLog(`[DM] Save failed: ${e.message}`, "Red");
+      }
+      break;
+    case "load":
+      try {
+        const saved = localStorage.getItem(SAVE_KEY);
+        if (!saved) {
+          pushLog("[DM] No saved game found on this device.", "Yellow");
+        } else {
+          app.state = JSON.parse(saved);
+          ensurePlayerDefaults(app.state.player);
+          app.state.rooms.forEach(r => { if (r.encounter && r.encounter.Monster) ensureEnemyDefaults(r.encounter.Monster); });
+          app.game_over = false;
+          app.victory = false;
+          pushLog(`[DM] Loaded save — Floor ${app.state.player.floor}.`, "Green");
+          logCurrentRoom();
+        }
+      } catch (e) {
+        pushLog(`[DM] Load failed: ${e.message}`, "Red");
+      }
+      break;
+    case "profiles":
+      pushLog("[DM] Available class profiles:", "Cyan");
+      Object.entries(getAllProfiles()).forEach(([k, prof]) => {
+        const mp = prof.max_mp > 0 ? ` | MP ${prof.mp}/${prof.max_mp} (${(prof.spells || []).length} spells)` : "";
+        const tag = prof._custom ? " [custom]" : "";
+        pushLog(`  ${prof.class}${tag} (${k}) — Lv.${prof.level} | AC ${prof.ac} | HP ${prof.hp}/${prof.max_hp}${mp} | ATK ${prof.atk}`, "White");
+      });
+      break;
+    case "loadprofile": {
+      const key = slugifyClassKey(rest || arg);
+      const all = getAllProfiles();
+      const prof = all[key] || all[arg.toLowerCase()];
+      if (!prof) {
+        pushLog(`[DM] Unknown class '${rest || arg}'. Try: ${Object.keys(all).join(", ")}.`, "Yellow");
+      } else {
+        const clean = deepClone(prof);
+        delete clean._custom;
+        Object.assign(p, clean);
+        p.max_hit_dice = p.level || 1;
+        p.hit_dice = p.level || 1;
+        ensurePlayerDefaults(p);
+        pushLog(`[DM] Switched profile to ${p.name} (${p.class}, Lv.${p.level}, AC ${effectiveAc(p)}, ${p.hp}/${p.max_hp} HP, ATK ${p.atk}).`, "Green");
+      }
+      break;
+    }
+    case "go":
+    case "move": {
+      const map = { n: "north", s: "south", e: "east", w: "west" };
+      const dir = map[arg.toLowerCase()] || arg.toLowerCase();
+      const nextId = room.exits[dir];
+      if (nextId !== undefined) {
+        if (room.encounter.Monster && room.encounter.Monster.hp > 0) {
+          pushLog(`[DM] Can't slip past ${room.encounter.Monster.name}!`, "Red");
+          enemyTurn(room.encounter.Monster);
+        } else {
+          p.turns += 1;
+          p.current_room = nextId;
+          app.state.rooms[nextId].visited = true;
+          logCurrentRoom();
+        }
+      } else if (dir) {
+        pushLog(`[DM] No exit '${dir}'.`, "Yellow");
+      }
+      break;
+    }
+    case "descend":
+    case "stairs": {
+      if (room.encounter.Stairs) {
+        const nextFloor = room.encounter.Stairs.next_floor;
+        p.turns += 1;
+        p.floor = nextFloor;
+        const nextEntry = app.state.use_custom_maps ? getFloorMap(nextFloor) : null;
+        if (nextEntry) {
+          p.current_room = nextEntry.map.start_room || 0;
+          app.state.rooms = nextEntry.map.rooms;
+          const label = nextEntry.source === "custom" ? "custom" : "bundled";
+          pushLog(`[DM] Descended to ${label} Floor ${nextFloor}!`, "Cyan");
+        } else {
+          p.current_room = 0;
+          app.state.rooms = generateFloor(nextFloor);
+          pushLog(`[DM] Descended to Floor ${nextFloor}!`, "Cyan");
+        }
+        logCurrentRoom();
+      } else {
+        pushLog("[DM] No stairs here.", "Yellow");
+      }
+      break;
+    }
+    case "heal":
+      p.turns += 1;
+      if (p.potions > 0 && p.hp < p.max_hp) {
+        p.potions -= 1;
+        const heal = rollDice(2, 4) + 9;
+        const before = p.hp;
+        p.hp = Math.min(p.max_hp, p.hp + heal);
+        pushLog(`[DM] Drank potion (+${p.hp - before} HP, now ${p.hp}/${p.max_hp})`, "Green");
+      } else if (p.potions === 0) {
+        pushLog("[DM] No potions left.", "Yellow");
+      } else {
+        pushLog("[DM] Already at full HP.", "Yellow");
+      }
+      break;
+    case "loot":
+      p.turns += 1;
+      if (room.encounter.Treasure) {
+        const t = room.encounter.Treasure;
+        p.gold += t.gold;
+        if (t.potion) p.potions += 1;
+        pushLog(`[DM] ${t.note} +${t.gold}g${t.potion ? " +1 potion!" : "!"}`, "Yellow");
+        if (randRange(1, 100) <= 55) {
+          const item = generateMagicItem(p.floor);
+          p.inventory.push(item);
+          pushLog(`[DM] Found magic item: ${item.name}! (${item.description})`, "Magenta");
+        }
+        room.encounter = { Empty: "An empty chest sits ajar." };
+      } else {
+        pushLog("[DM] Nothing to loot.", "Yellow");
+      }
+      break;
+    case "pray":
+      p.turns += 1;
+      if (room.encounter.Shrine && !room.encounter.Shrine.used) {
+        room.encounter.Shrine.used = true;
+        const before = p.hp;
+        p.hp = Math.min(p.max_hp, p.hp + room.encounter.Shrine.heal_amount);
+        let mpMsg = "!";
+        if (p.max_mp > 0) {
+          const prevMp = p.mp;
+          p.mp = p.max_mp;
+          if (p.mp - prevMp > 0) mpMsg = ` and ${p.mp - prevMp} MP!`;
+        }
+        pushLog(`[DM] Shrine restores ${p.hp - before} HP${mpMsg}`, "Green");
+      } else {
+        pushLog("[DM] No active shrine here.", "Yellow");
+      }
+      break;
+    case "spells":
+    case "spellbook":
+      if (!p.spells || p.spells.length === 0) {
+        pushLog(`[DM] ${p.name} (${p.class}) has no spells prepared.`, "Yellow");
+      } else {
+        pushLog(`[DM] Spellbook (MP ${p.mp}/${p.max_mp}):`, "Cyan");
+        p.spells.forEach(s => {
+          const dt = s.kind === "Heal" ? "heal" : inferSpellDamageType(s);
+          pushLog(`  ${s.name} (${s.cost} MP, ${s.power} ${dt}) — ${s.description}`, "Magenta");
+        });
+      }
+      break;
+    case "cast": {
+      if (!rest) { pushLog("[DM] Usage: cast <spell name>", "Yellow"); break; }
+      const spell = (p.spells || []).find(s => s.name.toLowerCase() === rest.toLowerCase());
+      if (!spell) { pushLog(`[DM] Unknown spell '${rest}'.`, "Yellow"); break; }
+      if (p.mp < spell.cost) {
+        pushLog(`[DM] Not enough MP for ${spell.name} (need ${spell.cost}, have ${p.mp}).`, "Yellow");
+        break;
+      }
+      if (spell.kind === "Heal") {
+        p.turns += 1;
+        p.mp -= spell.cost;
+        const before = p.hp;
+        p.hp = Math.min(p.max_hp, p.hp + spell.power);
+        pushLog(`[DM] Cast ${spell.name}! (+${p.hp - before} HP, HP ${p.hp}/${p.max_hp}, MP ${p.mp}/${p.max_mp})`, "Green");
+        if (room.encounter.Monster && room.encounter.Monster.hp > 0) enemyTurn(room.encounter.Monster);
+      } else {
+        const enemy = ensureEnemyDefaults(room.encounter.Monster);
+        if (!enemy || enemy.hp <= 0) {
+          pushLog("[DM] No enemy here to target.", "Yellow");
+          break;
+        }
+        p.turns += 1;
+        p.mp -= spell.cost;
+        const dtype = inferSpellDamageType(spell);
+        if (spell.name.toLowerCase() === "magic missile") {
+          const raw = Math.max(1, spell.power + randRange(-1, 2));
+          applyDamageToEnemy(enemy, raw, dtype, false, `${spell.name} auto-hits `, "Magenta");
+        } else {
+          const roll = randRange(1, 20);
+          const atkBonus = effectiveAttackBonus(p);
+          const total = roll + atkBonus;
+          if (roll === 1 || (roll !== 20 && total < enemy.ac)) {
+            pushLog(`[DM] ${spell.name} missed! (d20(${roll})+${atkBonus}=${total} vs AC ${enemy.ac})`, "DarkGray");
+            enemyTurn(enemy);
+          } else {
+            const crit = roll === 20;
+            const base = Math.max(1, spell.power + randRange(-2, 3));
+            const raw = crit ? base * 2 : base;
+            applyDamageToEnemy(enemy, raw, dtype, crit, `${crit ? "CRIT! " : ""}Cast ${spell.name} (d20(${roll})+${atkBonus}=${total} vs AC ${enemy.ac}) at `, crit ? "Yellow" : "Magenta");
+          }
+        }
+      }
+      break;
+    }
+    case "attack":
+    case "fight": {
+      const enemy = ensureEnemyDefaults(room.encounter.Monster);
+      if (!enemy || enemy.hp <= 0) {
+        pushLog("[DM] No enemy here.", "Yellow");
+        break;
+      }
+      p.turns += 1;
+      const roll = randRange(1, 20);
+      const atkBonus = effectiveAttackBonus(p);
+      const total = roll + atkBonus;
+      if (roll === 1) {
+        pushLog("[DM] Critical miss! (d20=1)", "DarkGray");
+        enemyTurn(enemy);
+      } else if (roll !== 20 && total < enemy.ac) {
+        pushLog(`[DM] Miss! (d20(${roll})+${atkBonus}=${total} vs AC ${enemy.ac})`, "DarkGray");
+        enemyTurn(enemy);
+      } else {
+        const crit = roll === 20;
+        const base = Math.max(1, p.atk + effectiveWeaponBonus(p) + randRange(-2, 3));
+        const raw = crit ? base * 2 : base;
+        applyDamageToEnemy(enemy, raw, p.weapon_damage_type, crit, `${crit ? "CRIT! " : ""}(d20(${roll})+${atkBonus}=${total} vs AC ${enemy.ac}) Hit `, crit ? "Yellow" : "White");
+      }
+      break;
+    }
+    default:
+      pushLog(`[DM] Unknown command '${verb}'. Try 'help'.`, "Yellow");
+  }
+  render();
+}
+
+function computeCoords(rooms) {
+  const coords = { 0: [0, 0] };
+  const q = [0];
+  while (q.length) {
+    const id = q.shift();
+    const [x, y] = coords[id];
+    for (const [dir, nextId] of Object.entries(rooms[id].exits)) {
+      if (coords[nextId] === undefined) {
+        const [dx, dy] = dirDelta(dir);
+        coords[nextId] = [x + dx, y + dy];
+        q.push(nextId);
+      }
+    }
+  }
+  return coords;
+}
+
+function renderMap() {
+  const rooms = app.state.rooms;
+  const coords = computeCoords(rooms);
+  const vals = Object.values(coords);
+  const minX = Math.min(...vals.map(c => c[0]));
+  const maxX = Math.max(...vals.map(c => c[0]));
+  const minY = Math.min(...vals.map(c => c[1]));
+  const maxY = Math.max(...vals.map(c => c[1]));
+  const posToId = {};
+  for (const [id, pos] of Object.entries(coords)) posToId[`${pos[0]},${pos[1]}`] = Number(id);
+
+  let html = "";
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const id = posToId[`${x},${y}`];
+      if (id !== undefined) {
+        const r = rooms[id];
+        const isCurr = id === app.state.player.current_room;
+        let sym = "[.]", color = COLORS.Gray;
+        if (isCurr) { sym = "[@]"; color = COLORS.Cyan; }
+        else if (!r.visited) { sym = "[?]"; color = COLORS.DarkGray; }
+        else if (r.encounter.Monster && r.encounter.Monster.hp > 0) {
+          sym = r.encounter.Monster.is_boss ? "[B]" : "[M]";
+          color = r.encounter.Monster.is_boss ? COLORS.Magenta : COLORS.Red;
+        } else if (r.encounter.Treasure) { sym = "[$]"; color = COLORS.Yellow; }
+        else if (r.encounter.Shrine && !r.encounter.Shrine.used) { sym = "[+]"; color = COLORS.Green; }
+        else if (r.encounter.Stairs) { sym = "[&gt;]"; color = COLORS.Cyan; }
+
+        html += `<span style="color:${color};font-weight:${isCurr ? "700" : "400"}">${sym}</span>`;
+        if (r.exits.east !== undefined && posToId[`${x + 1},${y}`] !== undefined) {
+          html += `<span style="color:${COLORS.DarkGray}">──</span>`;
+        } else {
+          html += "  ";
+        }
+      } else {
+        html += "     ";
+      }
+    }
+    html += "\n";
+    if (y < maxY) {
+      for (let x = minX; x <= maxX; x++) {
+        const id = posToId[`${x},${y}`];
+        const hasSouth = id !== undefined && rooms[id].exits.south !== undefined;
+        html += hasSouth ? `<span style="color:${COLORS.DarkGray}"> │   </span>` : "     ";
+      }
+      html += "\n";
+    }
+  }
+  document.getElementById("mapPre").innerHTML = html;
+}
+
+function render() {
+  const p = app.state.player;
+  ensurePlayerDefaults(p);
+  const room = app.state.rooms[p.current_room];
+  const hpPct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.max_hp)) * 100));
+  const mpPct = p.max_mp > 0 ? Math.max(0, Math.min(100, (p.mp / p.max_mp) * 100)) : 0;
+  const xpNeed = xpThreshold(p);
+  const xpPct = Math.max(0, Math.min(100, (p.xp / xpNeed) * 100));
+
+  document.getElementById("heroName").textContent = `${p.name} (${p.class}) Lv.${p.level} • Prof +${proficiencyBonus(p.level)}`;
+  document.getElementById("statFloor").textContent = `${p.floor}/${app.state.max_floors}`;
+  document.getElementById("statAc").textContent = effectiveAc(p);
+  document.getElementById("statAtk").textContent = `${p.atk + effectiveWeaponBonus(p)} (+${effectiveAttackBonus(p)})`;
+  document.getElementById("statHd").textContent = `${p.hit_dice}/${p.max_hit_dice}`;
+  document.getElementById("statGold").textContent = p.gold;
+  document.getElementById("statPotions").textContent = p.potions;
+  document.getElementById("statAttuned").textContent = `${p.attuned.length}/${MAX_ATTUNED_ITEMS}`;
+  document.getElementById("statTurns").textContent = p.turns;
+
+  document.getElementById("hpText").textContent = `${Math.max(0, p.hp)}/${p.max_hp}`;
+  const hpBar = document.getElementById("hpBar");
+  hpBar.style.width = `${hpPct}%`;
+  hpBar.classList.toggle("low", hpPct < 30);
+
+  document.getElementById("mpText").textContent = p.max_mp > 0 ? `${p.mp}/${p.max_mp}` : "—";
+  document.getElementById("mpBar").style.width = `${mpPct}%`;
+  document.getElementById("xpText").textContent = `${p.xp}/${xpNeed}`;
+  document.getElementById("xpBar").style.width = `${xpPct}%`;
+
+  document.getElementById("mapTitle").textContent = `Floor ${p.floor}/${app.state.max_floors} Map`;
+  document.getElementById("roomTitle").textContent = room.title;
+  renderMap();
+
+  const foeBanner = document.getElementById("foeBanner");
+  const hasFoe = room.encounter.Monster && room.encounter.Monster.hp > 0;
+  if (hasFoe) {
+    const e = ensureEnemyDefaults(room.encounter.Monster);
+    const diff = encounterDifficulty(p.level, e.cr_xp);
+    foeBanner.style.display = "flex";
+    foeBanner.innerHTML = `<span><strong>${e.is_boss ? "[BOSS] " : ""}${e.name}</strong><span class="diff-badge" style="background:${diff.color}">${diff.label}</span><br><span style="font-size:11px;color:var(--muted)">CR ${e.cr} • ${e.size} ${e.monster_type} • ${e.damage_type}</span></span><span>HP ${e.hp}/${e.max_hp} • AC ${e.ac} • +${e.attack_bonus}</span>`;
+  } else {
+    foeBanner.style.display = "none";
+  }
+
+  document.getElementById("btnNorth").disabled = room.exits.north === undefined;
+  document.getElementById("btnSouth").disabled = room.exits.south === undefined;
+  document.getElementById("btnEast").disabled = room.exits.east === undefined;
+  document.getElementById("btnWest").disabled = room.exits.west === undefined;
+  document.getElementById("btnAttack").disabled = !hasFoe || app.game_over;
+  document.getElementById("btnSpells").disabled = !p.spells || p.spells.length === 0 || app.game_over;
+  document.getElementById("btnHeal").disabled = p.potions <= 0 || p.hp >= p.max_hp || app.game_over;
+  document.getElementById("btnLoot").disabled = !room.encounter.Treasure || app.game_over;
+  document.getElementById("btnPray").disabled = !(room.encounter.Shrine && !room.encounter.Shrine.used) || app.game_over;
+  document.getElementById("btnDescend").disabled = !room.encounter.Stairs || app.game_over;
+  document.getElementById("btnRest").disabled = hasFoe || app.game_over;
+
+  const logList = document.getElementById("logList");
+  logList.innerHTML = app.log.map(entry => {
+    const c = COLORS[entry.color] || COLORS.White;
+    const safe = entry.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `<div class="log-entry" style="color:${c}">${safe}</div>`;
+  }).join("");
+  logList.scrollTop = logList.scrollHeight;
+}
+
+function submitInput(e) {
+  e.preventDefault();
+  const input = document.getElementById("cmdInput");
+  const val = input.value;
+  input.value = "";
+  runCmd(val);
+}
+
+function openSpellsModal() {
+  const p = app.state.player;
+  document.getElementById("modalTitle").textContent = `Spellbook (MP ${p.mp}/${p.max_mp})`;
+  const body = document.getElementById("modalBody");
+  body.innerHTML = "";
+  (p.spells || []).forEach(s => {
+    const dt = s.kind === "Heal" ? "heal" : inferSpellDamageType(s);
+    const row = document.createElement("div");
+    row.className = "modal-item";
+    row.innerHTML = `<div><strong>${s.name}</strong><div class="modal-item-meta">${s.cost} MP • ${s.power} ${dt} — ${s.description}</div></div>`;
+    const btn = document.createElement("button");
+    btn.className = "magic";
+    btn.textContent = "Cast";
+    btn.disabled = p.mp < s.cost;
+    btn.onclick = () => { forceCloseModal(); runCmd(`cast ${s.name}`); };
+    row.appendChild(btn);
+    body.appendChild(row);
+  });
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function openInventoryModal() {
+  const p = app.state.player;
+  document.getElementById("modalTitle").textContent = `Magic Items (Attuned ${p.attuned.length}/${MAX_ATTUNED_ITEMS})`;
+  const body = document.getElementById("modalBody");
+  body.innerHTML = "";
+  if (!p.inventory.length) {
+    const empty = document.createElement("div");
+    empty.className = "modal-item";
+    empty.innerHTML = `<div class="modal-item-meta">No magic items yet. Loot chests and defeat monsters or bosses!</div>`;
+    body.appendChild(empty);
+  } else {
+    p.inventory.forEach(item => {
+      const att = isAttuned(p, item.name);
+      const badge = att ? `<span class="tag-pill">ATTUNED</span>` : (item.requires_attunement ? `<span class="tag-pill" style="color:var(--muted)">attune</span>` : "");
+      const chg = item.max_charges ? ` • ${item.charges}/${item.max_charges} chg` : "";
+      const row = document.createElement("div");
+      row.className = "modal-item";
+      row.innerHTML = `<div><strong>${item.name}</strong>${badge}<div class="modal-item-meta">${item.description}${chg}</div></div>`;
+      const actions = document.createElement("div");
+      actions.style.display = "flex";
+      actions.style.gap = "5px";
+      if (item.requires_attunement) {
+        const b = document.createElement("button");
+        b.className = att ? "danger" : "good";
+        b.textContent = att ? "Unattune" : "Attune";
+        b.onclick = () => { forceCloseModal(); runCmd(`${att ? "unattune" : "attune"} ${item.name}`); };
+        actions.appendChild(b);
+      }
+      if (item.kind === "Wand" || item.kind === "Consumable") {
+        const b = document.createElement("button");
+        b.className = "magic";
+        b.textContent = "Use";
+        b.disabled = (item.charges || 0) <= 0;
+        b.onclick = () => { forceCloseModal(); runCmd(`use ${item.name}`); };
+        actions.appendChild(b);
+      }
+      row.appendChild(actions);
+      body.appendChild(row);
+    });
+  }
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function openProfilesModal() {
+  document.getElementById("modalBox").classList.remove("wide");
+  document.getElementById("modalTitle").textContent = "Switch Class Profile";
+  const body = document.getElementById("modalBody");
+  body.innerHTML = "";
+
+  const topBar = document.createElement("div");
+  topBar.className = "b-btn-bar";
+  const newBtn = document.createElement("button");
+  newBtn.className = "magic";
+  newBtn.textContent = "+ New Class";
+  newBtn.onclick = () => openClassBuilderModal();
+  const impBtn = document.createElement("button");
+  impBtn.className = "primary";
+  impBtn.textContent = "Import Class JSON";
+  impBtn.onclick = () => document.getElementById("profileFileInput").click();
+  topBar.appendChild(newBtn);
+  topBar.appendChild(impBtn);
+  body.appendChild(topBar);
+
+  Object.entries(getAllProfiles()).forEach(([key, prof]) => {
+    const row = document.createElement("div");
+    row.className = "modal-item";
+    const mp = prof.max_mp > 0 ? ` • MP ${prof.max_mp}` : "";
+    const tag = prof._custom ? `<span class="tag-pill">CUSTOM</span>` : "";
+    row.innerHTML = `<div><strong>${prof.name} (${prof.class})</strong>${tag}<div class="modal-item-meta">AC ${prof.ac} • HP ${prof.max_hp}${mp} • ATK ${prof.atk} • d${prof.hit_die_size} HD</div></div>`;
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.gap = "5px";
+    const btn = document.createElement("button");
+    btn.className = "primary";
+    btn.textContent = "Select";
+    btn.onclick = () => { forceCloseModal(); runCmd(`loadprofile ${key}`); };
+    const editBtn = document.createElement("button");
+    editBtn.textContent = "Edit";
+    editBtn.onclick = () => openClassBuilderModal(prof, key);
+    actions.appendChild(btn);
+    actions.appendChild(editBtn);
+    if (prof._custom) {
+      const delBtn = document.createElement("button");
+      delBtn.className = "danger";
+      delBtn.textContent = "Del";
+      delBtn.onclick = () => deleteCustomProfile(key);
+      actions.appendChild(delBtn);
+    }
+    row.appendChild(actions);
+    body.appendChild(row);
+  });
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function loadFloorIntoCurrentRun(floorNum, mapData, sourceLabel) {
+  const p = app.state.player;
+  p.floor = floorNum;
+  p.current_room = mapData.start_room || 0;
+  app.state.rooms = deepClone(mapData.rooms);
+  app.state.rooms.forEach(r => { if (r.encounter && r.encounter.Monster) ensureEnemyDefaults(r.encounter.Monster); });
+  app.state.use_custom_maps = true;
+  app.state.max_floors = Math.max(computeMaxFloors(), floorNum);
+  app.game_over = false;
+  app.victory = false;
+  pushLog(`[DM] Loaded ${sourceLabel} Floor ${floorNum} (${mapData.rooms.length} rooms).`, "Green");
+  logCurrentRoom();
+  render();
+}
+
+function deleteCustomMap(floorNum) {
+  const custom = loadStoredCustomMaps();
+  delete custom[floorNum];
+  saveStoredCustomMaps(custom);
+  pushLog(`[DM] Removed saved custom map for Floor ${floorNum}.`, "Yellow");
+  openMapsModal();
+  render();
+}
+
+function handleMapFileSelected(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ""));
+      const err = validateCustomFloor(parsed);
+      if (err) {
+        pushLog(`[DM] Invalid map '${file.name}': ${err}`, "Red");
+        render();
+        return;
+      }
+      const floorNum = (typeof parsed.floor === "number" && parsed.floor >= 1)
+        ? Math.floor(parsed.floor)
+        : app.state.player.floor;
+      parsed.floor = floorNum;
+      parsed._filename = file.name;
+      const custom = loadStoredCustomMaps();
+      custom[floorNum] = parsed;
+      saveStoredCustomMaps(custom);
+      loadFloorIntoCurrentRun(floorNum, parsed, `'${file.name}'`);
+      forceCloseModal();
+    } catch (e) {
+      pushLog(`[DM] Failed to parse '${file.name}': ${e.message}`, "Red");
+      render();
+    }
+  };
+  reader.onerror = () => {
+    pushLog(`[DM] Failed to read '${file.name}'.`, "Red");
+    render();
+  };
+  reader.readAsText(file);
+}
+
+function openMapsModal() {
+  document.getElementById("modalBox").classList.remove("wide");
+  document.getElementById("modalTitle").textContent = "Custom Maps";
+  const body = document.getElementById("modalBody");
+  body.innerHTML = "";
+
+  const topBar = document.createElement("div");
+  topBar.className = "b-btn-bar";
+  const newBtn = document.createElement("button");
+  newBtn.className = "good";
+  newBtn.textContent = "+ New Map";
+  newBtn.onclick = () => openMapBuilderModal();
+  const impBtn = document.createElement("button");
+  impBtn.className = "primary";
+  impBtn.textContent = "Import Map JSON";
+  impBtn.onclick = () => document.getElementById("mapFileInput").click();
+  topBar.appendChild(newBtn);
+  topBar.appendChild(impBtn);
+  body.appendChild(topBar);
+
+  const custom = loadStoredCustomMaps();
+  const allFloors = Array.from(new Set([...Object.keys(BUNDLED_FLOORS), ...Object.keys(custom)].map(Number))).sort((a, b) => a - b);
+  allFloors.forEach(fl => {
+    const isCustom = Boolean(custom[fl]);
+    const mapData = isCustom ? custom[fl] : BUNDLED_FLOORS[fl];
+    const row = document.createElement("div");
+    row.className = "modal-item";
+    const tag = isCustom ? `Custom (${mapData._filename || "builder"})` : "Bundled";
+    row.innerHTML = `<div><strong>Floor ${fl}</strong><div class="modal-item-meta">${tag} • ${mapData.rooms.length} rooms</div></div>`;
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.gap = "6px";
+    const playBtn = document.createElement("button");
+    playBtn.className = "good";
+    playBtn.textContent = "Play";
+    playBtn.onclick = () => { forceCloseModal(); loadFloorIntoCurrentRun(fl, mapData, isCustom ? "custom" : "bundled"); };
+    const editBtn = document.createElement("button");
+    editBtn.textContent = "Edit";
+    editBtn.onclick = () => openMapBuilderModal(mapData);
+    actions.appendChild(playBtn);
+    actions.appendChild(editBtn);
+    if (isCustom) {
+      const delBtn = document.createElement("button");
+      delBtn.className = "danger";
+      delBtn.textContent = "Del";
+      delBtn.onclick = () => deleteCustomMap(fl);
+      actions.appendChild(delBtn);
+    }
+    row.appendChild(actions);
+    body.appendChild(row);
+  });
+
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+// --- Shared Builder Helpers ---
+function downloadJsonFile(filename, data) {
+  const json = JSON.stringify(data, null, 2);
+  try {
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    pushLog(`[DM] Downloaded ${filename}.`, "Green");
+  } catch (e) {
+    pushLog(`[DM] Download failed: ${e.message}`, "Red");
+  }
+  render();
+}
+
+function copyJsonText(data, label) {
+  const json = JSON.stringify(data, null, 2);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(json).then(() => {
+      pushLog(`[DM] Copied ${label} JSON to clipboard.`, "Green");
+      render();
+    }).catch(() => {
+      pushLog(`[DM] Could not access clipboard.`, "Yellow");
+      render();
+    });
+  } else {
+    const ta = document.createElement("textarea");
+    ta.value = json;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); pushLog(`[DM] Copied ${label} JSON to clipboard.`, "Green"); }
+    catch (e) { pushLog(`[DM] Copy failed.`, "Yellow"); }
+    document.body.removeChild(ta);
+    render();
+  }
+}
+
+function escapeAttr(str) {
+  return String(str ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function deleteCustomProfile(key) {
+  const custom = loadStoredCustomProfiles();
+  delete custom[key];
+  saveStoredCustomProfiles(custom);
+  pushLog(`[DM] Deleted custom class '${key}'.`, "Yellow");
+  openProfilesModal();
+  render();
+}
+
+function handleProfileFileSelected(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ""));
+      if (!parsed || typeof parsed !== "object" || !parsed.class) {
+        pushLog(`[DM] Invalid class JSON '${file.name}': missing 'class' field.`, "Red");
+        render();
+        return;
+      }
+      const key = slugifyClassKey(parsed.class);
+      const clean = normalizeProfileData(parsed);
+      const custom = loadStoredCustomProfiles();
+      custom[key] = clean;
+      saveStoredCustomProfiles(custom);
+      pushLog(`[DM] Imported custom class '${clean.class}' (${clean.name}).`, "Green");
+      openProfilesModal();
+      render();
+    } catch (e) {
+      pushLog(`[DM] Failed to parse '${file.name}': ${e.message}`, "Red");
+      render();
+    }
+  };
+  reader.readAsText(file);
+}
+
+// --- MAP BUILDER (6x5 Grid) ---
+const MB_COLS = 6;
+const MB_ROWS = 5;
+const MB_CR_LIST = ["0", "1/8", "1/4", "1/2", "1", "2", "3", "4", "5", "6", "7", "8"];
+const MB_MONSTER_TYPES = ["Humanoid", "Undead", "Beast", "Giant", "Dragon", "Fiend", "Elemental", "Construct", "Aberration", "Ooze", "Monstrosity"];
+const MB_SIZES = ["Tiny", "Small", "Medium", "Large", "Huge"];
+const MB_DAMAGE_TYPES = ["slashing", "piercing", "bludgeoning", "fire", "cold", "lightning", "acid", "poison", "necrotic", "radiant", "psychic", "force"];
+
+let mbState = null;
+
+function mbKey(x, y) { return `${x},${y}`; }
+function mbParseKey(k) { return k.split(",").map(Number); }
+
+function mbMakeEmptyRoom(floor) {
+  return {
+    title: `Floor ${floor} Room`,
+    description: "Flickering sconces cast long shadows over damp stone.",
+    exits: {},
+    encounter: { Empty: "Cold air drifts from a nearby corridor." }
+  };
+}
+
+function mbLoadFromMap(mapData) {
+  const floor = Math.max(1, Number(mapData.floor || 1));
+  const rooms = deepClone(mapData.rooms || []);
+  const coords = {};
+  if (rooms.length > 0) {
+    coords[0] = [0, 0];
+    const q = [0];
+    while (q.length) {
+      const id = q.shift();
+      const [cx, cy] = coords[id];
+      const r = rooms[id];
+      for (const [dir, tid] of Object.entries((r && r.exits) || {})) {
+        if (coords[tid] === undefined && rooms[tid]) {
+          const [dx, dy] = dirDelta(dir);
+          coords[tid] = [cx + dx, cy + dy];
+          q.push(tid);
+        }
+      }
+    }
+    let fx = 0;
+    for (let i = 0; i < rooms.length; i++) {
+      if (!coords[i]) {
+        while (Object.values(coords).some(c => c[0] === fx && c[1] === MB_ROWS - 1)) fx++;
+        coords[i] = [fx++, MB_ROWS - 1];
+      }
+    }
+  }
+  const vals = Object.values(coords);
+  const minX = vals.length ? Math.min(...vals.map(c => c[0])) : 0;
+  const minY = vals.length ? Math.min(...vals.map(c => c[1])) : 0;
+  const grid = {};
+  const idToKey = {};
+  rooms.forEach((r, idx) => {
+    const raw = coords[idx] || [idx % MB_COLS, Math.floor(idx / MB_COLS)];
+    let gx = raw[0] - minX;
+    let gy = raw[1] - minY;
+    if (gx >= MB_COLS || gy >= MB_ROWS || grid[mbKey(gx, gy)]) {
+      outer: for (let yy = 0; yy < MB_ROWS; yy++) {
+        for (let xx = 0; xx < MB_COLS; xx++) {
+          if (!grid[mbKey(xx, yy)]) { gx = xx; gy = yy; break outer; }
+        }
+      }
+    }
+    const k = mbKey(gx, gy);
+    idToKey[r.id !== undefined ? r.id : idx] = k;
+    grid[k] = {
+      title: r.title || `Room ${idx}`,
+      description: r.description || "Cold stone surrounds you.",
+      exits: {},
+      encounter: r.encounter ? deepClone(r.encounter) : { Empty: "An eerie silence fills the room." }
+    };
+    if (grid[k].encounter.Monster) ensureEnemyDefaults(grid[k].encounter.Monster);
+  });
+  rooms.forEach((r, idx) => {
+    const fromKey = idToKey[r.id !== undefined ? r.id : idx];
+    if (!fromKey || !grid[fromKey]) return;
+    for (const [dir, tid] of Object.entries(r.exits || {})) {
+      if (idToKey[tid]) grid[fromKey].exits[dir] = idToKey[tid];
+    }
+  });
+  const startKey = idToKey[mapData.start_room || 0] || Object.keys(grid)[0] || "0,0";
+  if (!Object.keys(grid).length) {
+    grid["0,0"] = mbMakeEmptyRoom(floor);
+  }
+  mbState = { floor, autoLink: true, grid, selectedKey: startKey, startKey };
+}
+
+function mbExportMap() {
+  const keys = Object.keys(mbState.grid).sort((a, b) => {
+    const [ax, ay] = mbParseKey(a);
+    const [bx, by] = mbParseKey(b);
+    return ay !== by ? ay - by : ax - bx;
+  });
+  const keyToId = {};
+  keys.forEach((k, i) => { keyToId[k] = i; });
+  const rooms = keys.map((k, i) => {
+    const cell = mbState.grid[k];
+    const exits = {};
+    for (const [dir, targetKey] of Object.entries(cell.exits || {})) {
+      if (keyToId[targetKey] !== undefined) exits[dir] = keyToId[targetKey];
+    }
+    const enc = deepClone(cell.encounter);
+    if (enc.Monster) {
+      ensureEnemyDefaults(enc.Monster);
+      enc.Monster.max_hp = Math.max(1, Number(enc.Monster.max_hp || enc.Monster.hp || 10));
+      enc.Monster.hp = enc.Monster.max_hp;
+      enc.Monster.cr_xp = crToXp(enc.Monster.cr);
+    }
+    return {
+      id: i,
+      title: cell.title || `Room ${i}`,
+      description: cell.description || "Cold stone surrounds you.",
+      exits,
+      encounter: enc,
+      visited: k === mbState.startKey
+    };
+  });
+  const start_room = keyToId[mbState.startKey] !== undefined ? keyToId[mbState.startKey] : 0;
+  return { floor: Math.max(1, Number(mbState.floor || 1)), start_room, rooms };
+}
+
+function mbValidate(mapData) {
+  if (!mapData.rooms.length) return { cls: "err", text: "Add at least one room." };
+  const seen = new Set([mapData.start_room]);
+  const q = [mapData.start_room];
+  while (q.length) {
+    const id = q.shift();
+    for (const tid of Object.values(mapData.rooms[id].exits || {})) {
+      if (!seen.has(tid)) { seen.add(tid); q.push(tid); }
+    }
+  }
+  const warnings = [];
+  if (seen.size < mapData.rooms.length) {
+    warnings.push(`${mapData.rooms.length - seen.size} unreachable room(s)`);
+  }
+  const hasStairs = mapData.rooms.some(r => Boolean(r.encounter.Stairs));
+  const hasBoss = mapData.rooms.some(r => r.encounter.Monster && r.encounter.Monster.is_boss);
+  if (!hasStairs && !hasBoss) warnings.push("no Stairs or Boss room yet");
+  if (warnings.length) return { cls: "warn", text: `Notice: ${warnings.join(" • ")}.` };
+  return { cls: "ok", text: `Valid floor: ${mapData.rooms.length} connected room(s).` };
+}
+
+function mbRoomSymbol(room, isStart) {
+  if (isStart) return { sym: "★", color: "var(--green)" };
+  const e = room.encounter || {};
+  if (e.Monster) return e.Monster.is_boss ? { sym: "B", color: "var(--magenta)" } : { sym: "M", color: "var(--red)" };
+  if (e.Treasure) return { sym: "$", color: "var(--yellow)" };
+  if (e.Shrine) return { sym: "+", color: "var(--green)" };
+  if (e.Stairs) return { sym: ">", color: "var(--cyan)" };
+  return { sym: ".", color: "var(--muted)" };
+}
+
+function mbToggleExit(dir) {
+  const room = mbState.grid[mbState.selectedKey];
+  if (!room) return;
+  const [x, y] = mbParseKey(mbState.selectedKey);
+  const [dx, dy] = dirDelta(dir);
+  const nk = mbKey(x + dx, y + dy);
+  const neighbor = mbState.grid[nk];
+  if (!neighbor) return;
+  const opp = oppositeDir(dir);
+  if (room.exits[dir]) {
+    delete room.exits[dir];
+    delete neighbor.exits[opp];
+  } else {
+    room.exits[dir] = nk;
+    neighbor.exits[opp] = mbState.selectedKey;
+  }
+  renderMapBuilder();
+}
+
+function mbClickCell(x, y) {
+  const k = mbKey(x, y);
+  if (!mbState.grid[k]) {
+    const room = mbMakeEmptyRoom(mbState.floor);
+    mbState.grid[k] = room;
+    if (mbState.autoLink) {
+      for (const dir of ["north", "south", "east", "west"]) {
+        const [dx, dy] = dirDelta(dir);
+        const nk = mbKey(x + dx, y + dy);
+        if (mbState.grid[nk]) {
+          room.exits[dir] = nk;
+          mbState.grid[nk].exits[oppositeDir(dir)] = k;
+        }
+      }
+    }
+  }
+  mbState.selectedKey = k;
+  renderMapBuilder();
+}
+
+function mbDeleteSelected() {
+  const keys = Object.keys(mbState.grid);
+  if (keys.length <= 1) return;
+  const k = mbState.selectedKey;
+  for (const [ok, room] of Object.entries(mbState.grid)) {
+    if (ok === k) continue;
+    for (const [dir, tk] of Object.entries(room.exits)) {
+      if (tk === k) delete room.exits[dir];
+    }
+  }
+  delete mbState.grid[k];
+  const remaining = Object.keys(mbState.grid);
+  mbState.selectedKey = remaining[0];
+  if (mbState.startKey === k) mbState.startKey = remaining[0];
+  renderMapBuilder();
+}
+
+function mbSetEncounterType(type) {
+  const room = mbState.grid[mbState.selectedKey];
+  if (!room) return;
+  if (type === "Empty") room.encounter = { Empty: "Cold air drifts from a nearby corridor." };
+  else if (type === "Treasure") room.encounter = { Treasure: { gold: 25, potion: true, note: "You pry open a brass-bound strongbox." } };
+  else if (type === "Shrine") room.encounter = { Shrine: { heal_amount: 16, used: false } };
+  else if (type === "Stairs") room.encounter = { Stairs: { next_floor: Number(mbState.floor) + 1 } };
+  else if (type === "Monster") {
+    room.encounter = { Monster: makeEnemy("Goblin", "Small", "Humanoid", "1/4", 15, 10, 4, 5, "slashing", 18, 12, "A twitchy goblin brandishes a notched scimitar!", false) };
+  }
+  renderMapBuilder();
+}
+
+function openMapBuilderModal(initialMap = null) {
+  if (initialMap) {
+    mbLoadFromMap(initialMap);
+  } else if (!mbState) {
+    mbLoadFromMap(BUNDLED_FLOORS[1]);
+  }
+  document.getElementById("modalBox").classList.add("wide");
+  document.getElementById("modalTitle").textContent = "Map Builder";
+  renderMapBuilder();
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function renderMapBuilder() {
+  const body = document.getElementById("modalBody");
+  const exported = mbExportMap();
+  const status = mbValidate(exported);
+  const room = mbState.grid[mbState.selectedKey];
+  const [sx, sy] = mbParseKey(mbState.selectedKey);
+  const encType = room.encounter.Monster ? "Monster"
+    : room.encounter.Treasure ? "Treasure"
+    : room.encounter.Shrine ? "Shrine"
+    : room.encounter.Stairs ? "Stairs" : "Empty";
+
+  let gridHtml = "";
+  for (let y = 0; y < MB_ROWS; y++) {
+    for (let x = 0; x < MB_COLS; x++) {
+      const k = mbKey(x, y);
+      const r = mbState.grid[k];
+      if (!r) {
+        gridHtml += `<div class="b-cell" onclick="mbClickCell(${x},${y})">+</div>`;
+      } else {
+        const isSel = k === mbState.selectedKey;
+        const isStart = k === mbState.startKey;
+        const info = mbRoomSymbol(r, isStart);
+        const exits = Object.keys(r.exits).map(d => d[0].toUpperCase()).join("");
+        gridHtml += `<div class="b-cell has-room${isSel ? " selected" : ""}${isStart ? " is-start" : ""}" onclick="mbClickCell(${x},${y})">
+          <span class="b-cell-sym" style="color:${info.color}">${info.sym}</span>
+          <span class="b-cell-lbl">${escapeAttr(r.title)}</span>
+          <span style="font-size:8px;color:var(--muted)">${exits || "—"}</span>
+        </div>`;
+      }
+    }
+  }
+
+  let encHtml = "";
+  if (encType === "Empty") {
+    encHtml = `<label class="b-field">Flavor Text<input class="b-input" value="${escapeAttr(room.encounter.Empty)}" oninput="mbState.grid[mbState.selectedKey].encounter.Empty=this.value" /></label>`;
+  } else if (encType === "Treasure") {
+    const t = room.encounter.Treasure;
+    encHtml = `<div class="b-row2">
+      <label class="b-field">Gold<input class="b-input" type="number" min="0" value="${t.gold || 0}" oninput="mbState.grid[mbState.selectedKey].encounter.Treasure.gold=Math.max(0,Number(this.value)||0)" /></label>
+      <label class="b-check" style="margin-top:14px"><input type="checkbox" ${t.potion ? "checked" : ""} onchange="mbState.grid[mbState.selectedKey].encounter.Treasure.potion=this.checked" /> Includes Potion</label>
+    </div>
+    <label class="b-field">Note<input class="b-input" value="${escapeAttr(t.note)}" oninput="mbState.grid[mbState.selectedKey].encounter.Treasure.note=this.value" /></label>`;
+  } else if (encType === "Shrine") {
+    const sh = room.encounter.Shrine;
+    encHtml = `<label class="b-field">Heal Amount<input class="b-input" type="number" min="1" value="${sh.heal_amount || 16}" oninput="mbState.grid[mbState.selectedKey].encounter.Shrine.heal_amount=Math.max(1,Number(this.value)||1)" /></label>`;
+  } else if (encType === "Stairs") {
+    const st = room.encounter.Stairs;
+    encHtml = `<label class="b-field">Next Floor<input class="b-input" type="number" min="1" value="${st.next_floor || mbState.floor + 1}" oninput="mbState.grid[mbState.selectedKey].encounter.Stairs.next_floor=Math.max(1,Number(this.value)||1)" /></label>`;
+  } else if (encType === "Monster") {
+    const m = ensureEnemyDefaults(room.encounter.Monster);
+    encHtml = `<div class="b-row2">
+      <label class="b-field">Monster Name<input class="b-input" value="${escapeAttr(m.name)}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.name=this.value" /></label>
+      <label class="b-check" style="margin-top:14px"><input type="checkbox" ${m.is_boss ? "checked" : ""} onchange="mbState.grid[mbState.selectedKey].encounter.Monster.is_boss=this.checked;renderMapBuilder()" /> Boss Encounter</label>
+    </div>
+    <div class="b-row3">
+      <label class="b-field">CR<select class="b-select" onchange="const v=this.value;const mon=mbState.grid[mbState.selectedKey].encounter.Monster;mon.cr=v;mon.cr_xp=crToXp(v)">${MB_CR_LIST.map(c => `<option ${m.cr === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+      <label class="b-field">Type<select class="b-select" onchange="mbState.grid[mbState.selectedKey].encounter.Monster.monster_type=this.value">${MB_MONSTER_TYPES.map(t => `<option ${m.monster_type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="b-field">Size<select class="b-select" onchange="mbState.grid[mbState.selectedKey].encounter.Monster.size=this.value">${MB_SIZES.map(s => `<option ${m.size === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    </div>
+    <div class="b-row3">
+      <label class="b-field">AC<input class="b-input" type="number" min="1" value="${m.ac}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.ac=Math.max(1,Number(this.value)||10)" /></label>
+      <label class="b-field">Hit Bonus<input class="b-input" type="number" value="${m.attack_bonus}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.attack_bonus=Number(this.value)||0" /></label>
+      <label class="b-field">HP<input class="b-input" type="number" min="1" value="${m.max_hp}" oninput="const v=Math.max(1,Number(this.value)||1);const mon=mbState.grid[mbState.selectedKey].encounter.Monster;mon.max_hp=v;mon.hp=v" /></label>
+    </div>
+    <div class="b-row3">
+      <label class="b-field">Damage<input class="b-input" type="number" min="1" value="${m.atk}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.atk=Math.max(1,Number(this.value)||1)" /></label>
+      <label class="b-field">Dmg Type<select class="b-select" onchange="mbState.grid[mbState.selectedKey].encounter.Monster.damage_type=this.value">${MB_DAMAGE_TYPES.map(d => `<option ${m.damage_type === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+      <label class="b-field">XP Reward<input class="b-input" type="number" min="0" value="${m.xp_reward}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.xp_reward=Math.max(0,Number(this.value)||0)" /></label>
+    </div>
+    <div class="b-row2">
+      <label class="b-field">Gold Reward<input class="b-input" type="number" min="0" value="${m.gold_reward}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.gold_reward=Math.max(0,Number(this.value)||0)" /></label>
+      <label class="b-field">Intro Line<input class="b-input" value="${escapeAttr(m.intro)}" oninput="mbState.grid[mbState.selectedKey].encounter.Monster.intro=this.value" /></label>
+    </div>`;
+  }
+
+  const exitBtn = (dir, lbl) => {
+    const [dx, dy] = dirDelta(dir);
+    const hasNeighbor = Boolean(mbState.grid[mbKey(sx + dx, sy + dy)]);
+    const linked = Boolean(room.exits[dir]);
+    return `<button class="${linked ? "linked" : ""}" ${hasNeighbor ? "" : "disabled"} onclick="mbToggleExit('${dir}')">${lbl}${linked ? " ✓" : ""}</button>`;
+  };
+
+  body.innerHTML = `
+    <div class="b-btn-bar">
+      <label class="b-check">Floor <input class="b-input" style="width:56px" type="number" min="1" value="${mbState.floor}" oninput="mbState.floor=Math.max(1,Number(this.value)||1)" /></label>
+      <label class="b-check"><input type="checkbox" ${mbState.autoLink ? "checked" : ""} onchange="mbState.autoLink=this.checked" /> Auto-link</label>
+      <button onclick="mbLoadFromMap({floor:app.state.player.floor,start_room:0,rooms:app.state.rooms});renderMapBuilder()">Load Current</button>
+      <button onclick="mbLoadFromMap(BUNDLED_FLOORS[1]);renderMapBuilder()">Example</button>
+      <button class="danger" onclick="mbState={floor:mbState.floor,autoLink:mbState.autoLink,grid:{'0,0':mbMakeEmptyRoom(mbState.floor)},selectedKey:'0,0',startKey:'0,0'};renderMapBuilder()">Clear</button>
+    </div>
+
+    <div class="b-section">
+      <div class="b-section-title"><span>Floor Grid (tap + to add room)</span><span>★=Start M=Foe B=Boss $=Loot +=Shrine &gt;=Stairs</span></div>
+      <div class="b-grid-wrap"><div class="b-grid">${gridHtml}</div></div>
+    </div>
+
+    <div class="b-status ${status.cls}">${status.text}</div>
+
+    <div class="b-section">
+      <div class="b-section-title">
+        <span>Room (${sx},${sy})${mbState.startKey === mbState.selectedKey ? " • START" : ""}</span>
+        <span style="display:flex;gap:5px">
+          <button class="good" style="padding:3px 7px;font-size:10px" onclick="mbState.startKey=mbState.selectedKey;renderMapBuilder()">Set Start</button>
+          <button class="danger" style="padding:3px 7px;font-size:10px" ${Object.keys(mbState.grid).length <= 1 ? "disabled" : ""} onclick="mbDeleteSelected()">Delete</button>
+        </span>
+      </div>
+      <label class="b-field">Title<input class="b-input" value="${escapeAttr(room.title)}" oninput="mbState.grid[mbState.selectedKey].title=this.value" /></label>
+      <label class="b-field">Description<textarea class="b-textarea" oninput="mbState.grid[mbState.selectedKey].description=this.value">${escapeAttr(room.description)}</textarea></label>
+      <div class="b-field">Two-Way Exits<div class="b-exit-grid">${exitBtn("north", "N")}${exitBtn("south", "S")}${exitBtn("east", "E")}${exitBtn("west", "W")}</div></div>
+      <label class="b-field">Encounter Type<select class="b-select" onchange="mbSetEncounterType(this.value)">${["Empty", "Monster", "Treasure", "Shrine", "Stairs"].map(t => `<option ${encType === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${encHtml}
+    </div>
+
+    <div class="b-btn-bar">
+      <button class="good" onclick="mbSaveAndPlay(true)">Save &amp; Play</button>
+      <button class="primary" onclick="mbSaveAndPlay(false)">Save Only</button>
+      <button onclick="downloadJsonFile('floor_'+mbState.floor+'.json',mbExportMap())">Download JSON</button>
+      <button onclick="copyJsonText(mbExportMap(),'floor_'+mbState.floor)">Copy JSON</button>
+    </div>
+  `;
+}
+
+function mbSaveAndPlay(playNow) {
+  const mapData = mbExportMap();
+  const err = validateCustomFloor(mapData);
+  if (err) {
+    pushLog(`[DM] Cannot save map: ${err}`, "Red");
+    render();
+    return;
+  }
+  mapData._filename = "builder";
+  const custom = loadStoredCustomMaps();
+  custom[mapData.floor] = mapData;
+  saveStoredCustomMaps(custom);
+  pushLog(`[DM] Saved custom Floor ${mapData.floor} (${mapData.rooms.length} rooms) to device storage.`, "Green");
+  if (playNow) {
+    forceCloseModal();
+    loadFloorIntoCurrentRun(mapData.floor, mapData, "custom builder");
+  } else {
+    render();
+  }
+}
+
+// --- CLASS BUILDER ---
+let cbState = null;
+
+function normalizeProfileData(src) {
+  const cls = String(src.class || "Adventurer").trim() || "Adventurer";
+  const level = Math.max(1, Number(src.level) || 1);
+  const maxHp = Math.max(1, Number(src.max_hp || src.hp) || 30);
+  const maxMp = Math.max(0, Number(src.max_mp ?? src.mp) || 0);
+  return {
+    name: String(src.name || "Hero").trim() || "Hero",
+    class: cls,
+    level,
+    hp: maxHp,
+    max_hp: maxHp,
+    mp: maxMp,
+    max_mp: maxMp,
+    atk: Math.max(1, Number(src.atk) || 7),
+    potions: Math.max(0, Number(src.potions) || 2),
+    gold: Math.max(0, Number(src.gold) || 15),
+    xp: 0,
+    xp_per_level: Math.max(1, Number(src.xp_per_level) || 25),
+    hp_per_level: Math.max(1, Number(src.hp_per_level) || 8),
+    mp_per_level: Math.max(0, Number(src.mp_per_level) || 0),
+    atk_per_level: Math.max(0, Number(src.atk_per_level) || 2),
+    ac: Math.max(1, Number(src.ac) || defaultAcForClass(cls)),
+    hit_die_size: [6, 8, 10, 12].includes(Number(src.hit_die_size)) ? Number(src.hit_die_size) : defaultHitDieForClass(cls),
+    weapon_damage_type: src.weapon_damage_type || defaultWeaponTypeForClass(cls),
+    spells: Array.isArray(src.spells) ? deepClone(src.spells).map(s => ({
+      name: String(s.name || "Spell"),
+      cost: Math.max(0, Number(s.cost) || 4),
+      power: Math.max(1, Number(s.power) || 10),
+      kind: s.kind === "Heal" ? "Heal" : "Damage",
+      damage_type: s.damage_type || "force",
+      description: String(s.description || "A custom spell.")
+    })) : []
+  };
+}
+
+function openClassBuilderModal(initialProfile = null) {
+  if (initialProfile) {
+    cbState = normalizeProfileData(initialProfile);
+  } else {
+    cbState = normalizeProfileData({
+      name: "Kael", class: "Paladin", level: 1, max_hp: 36, max_mp: 14, atk: 8,
+      ac: 16, hit_die_size: 10, weapon_damage_type: "slashing",
+      potions: 2, gold: 20, xp_per_level: 25, hp_per_level: 9, mp_per_level: 4, atk_per_level: 2,
+      spells: [
+        { name: "Divine Smite", cost: 5, power: 15, kind: "Damage", damage_type: "radiant", description: "Channel radiant steel into your foe." },
+        { name: "Lay on Hands", cost: 4, power: 14, kind: "Heal", damage_type: "radiant", description: "Restore vigor with a glowing touch." }
+      ]
+    });
+  }
+  document.getElementById("modalBox").classList.add("wide");
+  document.getElementById("modalTitle").textContent = "Class Builder";
+  renderClassBuilder();
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function cbAddSpell() {
+  cbState.spells.push({ name: "New Spell", cost: 5, power: 12, kind: "Damage", damage_type: "fire", description: "A burst of arcane power." });
+  renderClassBuilder();
+}
+
+function cbRemoveSpell(idx) {
+  cbState.spells.splice(idx, 1);
+  renderClassBuilder();
+}
+
+function cbExportProfile() {
+  return normalizeProfileData(cbState);
+}
+
+function cbSave(useNow) {
+  const prof = cbExportProfile();
+  const key = slugifyClassKey(prof.class);
+  const custom = loadStoredCustomProfiles();
+  custom[key] = prof;
+  saveStoredCustomProfiles(custom);
+  pushLog(`[DM] Saved custom class '${prof.class}' (${prof.name}) to device storage.`, "Green");
+  if (useNow) {
+    forceCloseModal();
+    runCmd(`loadprofile ${key}`);
+  } else {
+    render();
+  }
+}
+
+function renderClassBuilder() {
+  const body = document.getElementById("modalBody");
+  const c = cbState;
+  const spellsHtml = c.spells.map((s, idx) => `
+    <div class="b-spell-card">
+      <div class="b-row2">
+        <label class="b-field">Spell Name<input class="b-input" value="${escapeAttr(s.name)}" oninput="cbState.spells[${idx}].name=this.value" /></label>
+        <div style="display:flex;align-items:flex-end;justify-content:flex-end">
+          <button class="danger" style="padding:5px 8px;font-size:10px" onclick="cbRemoveSpell(${idx})">Remove</button>
+        </div>
+      </div>
+      <div class="b-row3">
+        <label class="b-field">MP Cost<input class="b-input" type="number" min="0" value="${s.cost}" oninput="cbState.spells[${idx}].cost=Math.max(0,Number(this.value)||0)" /></label>
+        <label class="b-field">Power<input class="b-input" type="number" min="1" value="${s.power}" oninput="cbState.spells[${idx}].power=Math.max(1,Number(this.value)||1)" /></label>
+        <label class="b-field">Kind<select class="b-select" onchange="cbState.spells[${idx}].kind=this.value"><option ${s.kind === "Damage" ? "selected" : ""}>Damage</option><option ${s.kind === "Heal" ? "selected" : ""}>Heal</option></select></label>
+      </div>
+      <div class="b-row2">
+        <label class="b-field">Damage Type<select class="b-select" onchange="cbState.spells[${idx}].damage_type=this.value">${MB_DAMAGE_TYPES.map(d => `<option ${s.damage_type === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+        <label class="b-field">Description<input class="b-input" value="${escapeAttr(s.description)}" oninput="cbState.spells[${idx}].description=this.value" /></label>
+      </div>
+    </div>
+  `).join("");
+
+  body.innerHTML = `
+    <div class="b-section">
+      <div class="b-section-title"><span>Identity &amp; Starting Stats</span></div>
+      <div class="b-row2">
+        <label class="b-field">Hero Name<input class="b-input" value="${escapeAttr(c.name)}" oninput="cbState.name=this.value" /></label>
+        <label class="b-field">Class Name<input class="b-input" value="${escapeAttr(c.class)}" oninput="cbState.class=this.value" /></label>
+      </div>
+      <div class="b-row3">
+        <label class="b-field">Level<input class="b-input" type="number" min="1" value="${c.level}" oninput="cbState.level=Math.max(1,Number(this.value)||1)" /></label>
+        <label class="b-field">AC<input class="b-input" type="number" min="1" value="${c.ac}" oninput="cbState.ac=Math.max(1,Number(this.value)||10)" /></label>
+        <label class="b-field">Hit Die<select class="b-select" onchange="cbState.hit_die_size=Number(this.value)">${[6, 8, 10, 12].map(d => `<option value="${d}" ${c.hit_die_size === d ? "selected" : ""}>d${d}</option>`).join("")}</select></label>
+      </div>
+      <div class="b-row3">
+        <label class="b-field">Max HP<input class="b-input" type="number" min="1" value="${c.max_hp}" oninput="const v=Math.max(1,Number(this.value)||1);cbState.max_hp=v;cbState.hp=v" /></label>
+        <label class="b-field">Max MP<input class="b-input" type="number" min="0" value="${c.max_mp}" oninput="const v=Math.max(0,Number(this.value)||0);cbState.max_mp=v;cbState.mp=v" /></label>
+        <label class="b-field">ATK<input class="b-input" type="number" min="1" value="${c.atk}" oninput="cbState.atk=Math.max(1,Number(this.value)||1)" /></label>
+      </div>
+      <div class="b-row3">
+        <label class="b-field">Weapon Type<select class="b-select" onchange="cbState.weapon_damage_type=this.value">${["slashing", "piercing", "bludgeoning"].map(w => `<option ${c.weapon_damage_type === w ? "selected" : ""}>${w}</option>`).join("")}</select></label>
+        <label class="b-field">Potions<input class="b-input" type="number" min="0" value="${c.potions}" oninput="cbState.potions=Math.max(0,Number(this.value)||0)" /></label>
+        <label class="b-field">Gold<input class="b-input" type="number" min="0" value="${c.gold}" oninput="cbState.gold=Math.max(0,Number(this.value)||0)" /></label>
+      </div>
+    </div>
+
+    <div class="b-section">
+      <div class="b-section-title"><span>Growth Per Level</span></div>
+      <div class="b-row2">
+        <label class="b-field">XP / Level<input class="b-input" type="number" min="1" value="${c.xp_per_level}" oninput="cbState.xp_per_level=Math.max(1,Number(this.value)||1)" /></label>
+        <label class="b-field">+HP / Level<input class="b-input" type="number" min="1" value="${c.hp_per_level}" oninput="cbState.hp_per_level=Math.max(1,Number(this.value)||1)" /></label>
+      </div>
+      <div class="b-row2">
+        <label class="b-field">+MP / Level<input class="b-input" type="number" min="0" value="${c.mp_per_level}" oninput="cbState.mp_per_level=Math.max(0,Number(this.value)||0)" /></label>
+        <label class="b-field">+ATK / Level<input class="b-input" type="number" min="0" value="${c.atk_per_level}" oninput="cbState.atk_per_level=Math.max(0,Number(this.value)||0)" /></label>
+      </div>
+    </div>
+
+    <div class="b-section">
+      <div class="b-section-title">
+        <span>Spells (${c.spells.length})</span>
+        <button class="magic" style="padding:3px 7px;font-size:10px" onclick="cbAddSpell()">+ Add Spell</button>
+      </div>
+      ${spellsHtml || `<div class="modal-item-meta">No spells yet (martial class). Tap + Add Spell to grant magic.</div>`}
+    </div>
+
+    <div class="b-btn-bar">
+      <button class="good" onclick="cbSave(true)">Save &amp; Use</button>
+      <button class="primary" onclick="cbSave(false)">Save Only</button>
+      <button onclick="downloadJsonFile(slugifyClassKey(cbState.class)+'.json',cbExportProfile())">Download JSON</button>
+      <button onclick="copyJsonText(cbExportProfile(),slugifyClassKey(cbState.class))">Copy JSON</button>
+    </div>
+  `;
+}
+
+function closeModal(e) {
+  if (e.target.id === "modalBackdrop") forceCloseModal();
+}
+
+function forceCloseModal() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+  document.getElementById("modalBox").classList.remove("wide");
+}
+
+initGame(true, "warrior");
+</script>
+</body>
+</html>

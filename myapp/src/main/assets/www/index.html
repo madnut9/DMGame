@@ -535,7 +535,7 @@
     <div class="header-top">
       <div class="hero-name" id="heroName">Aldric (Warrior) Lv.1</div>
       <div class="stats-row">
-        <span>Floor <strong id="statFloor">1/3</strong></span>
+        <span>Floor <strong id="statFloor">1/10</strong></span>
         <span>AC <strong id="statAc">16</strong></span>
         <span>ATK <strong id="statAtk">8 (+4)</strong></span>
         <span>HD <strong id="statHd">1/1</strong></span>
@@ -563,16 +563,16 @@
 
   <div class="panel map-panel">
     <div class="panel-title">
-      <span id="mapTitle">Floor 1/3 Map</span>
+      <span id="mapTitle">Floor 1/10 Map</span>
       <span id="roomTitle">Sunless Gatehouse</span>
     </div>
     <pre class="map-pre" id="mapPre"></pre>
-    <div class="legend">[@]=You [M]=Foe [B]=Boss [$]=Loot [+]=Shrine [&gt;]=Stairs [?]=Unvisited</div>
+    <div class="legend">[@]=You [M]=Foe [B]=Boss [$]=Loot [+]=Shrine [S]=Shop [&gt;]=Stairs [?]=Unvisited</div>
     <div class="foe-banner" id="foeBanner" style="display:none"></div>
   </div>
 
   <div class="panel log-panel">
-    <div class="panel-title"><span>Dungeon Master Log</span><span>DM Basic Rules v0.3</span></div>
+    <div class="panel-title"><span>Dungeon Master Log</span><span>DM Basic Rules v0.5</span></div>
     <div class="log-list" id="logList"></div>
   </div>
 
@@ -589,6 +589,7 @@
       <button class="good" id="btnHeal" onclick="runCmd('heal')">Heal</button>
       <button class="warn" id="btnLoot" onclick="runCmd('loot')">Loot</button>
       <button class="good" id="btnPray" onclick="runCmd('pray')">Pray</button>
+      <button class="warn" id="btnShop" onclick="openShopModal()">Shop</button>
       <button class="primary" id="btnDescend" onclick="runCmd('descend')">Descend</button>
       <button id="btnRest" onclick="runCmd('rest')">Rest</button>
       <button class="warn" id="btnItems" onclick="openInventoryModal()">Items</button>
@@ -622,7 +623,8 @@
 const SAVE_KEY = "dm_game_save_v1";
 const CUSTOM_MAPS_KEY = "dm_game_custom_maps_v1";
 const CUSTOM_PROFILES_KEY = "dm_game_custom_profiles_v1";
-const MAX_FLOORS = 3;
+const MAX_FLOORS = 10;
+const MARKET_FLOOR = 5;
 const MAX_ATTUNED_ITEMS = 3;
 
 const BUNDLED_PROFILES = {
@@ -735,7 +737,7 @@ function dirDelta(dir) {
   return { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[dir] || [0, 0];
 }
 
-// --- DM Basic Rules v0.3 helpers ---
+// --- DM Basic Rules v0.5 helpers ---
 function proficiencyBonus(level) {
   if (level <= 4) return 2;
   if (level <= 8) return 3;
@@ -766,23 +768,53 @@ function defaultWeaponTypeForClass(cls) {
   return "slashing";
 }
 
+// Experience Points by Challenge Rating (DM Basic Rules v0.5, p. 5)
 function crToXp(cr) {
-  const map = { "0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100, "5": 1800, "6": 2300, "7": 2900, "8": 3900 };
+  const map = {
+    "0": 10, "1/8": 25, "1/4": 50, "1/2": 100, "1": 200, "2": 450, "3": 700, "4": 1100,
+    "5": 1800, "6": 2300, "7": 2900, "8": 3900, "9": 5000, "10": 5900, "11": 7200,
+    "12": 8400, "13": 10000, "14": 11500, "15": 13000, "16": 15000, "17": 18000,
+    "18": 20000, "19": 22000, "20": 25000, "21": 33000, "22": 41000, "23": 50000,
+    "24": 62000, "25": 75000, "26": 90000, "27": 105000, "28": 120000, "29": 135000, "30": 155000
+  };
   return map[String(cr || "").trim()] || 50;
 }
 
+// Proficiency Bonus by Challenge Rating (DM Basic Rules v0.5, p. 4)
+function proficiencyBonusForCr(cr) {
+  const s = String(cr || "0").trim();
+  if (["0", "1/8", "1/4", "1/2", "1", "2", "3", "4"].includes(s)) return 2;
+  const n = parseInt(s, 10) || 0;
+  if (n <= 8) return 3;
+  if (n <= 12) return 4;
+  if (n <= 16) return 5;
+  if (n <= 20) return 6;
+  if (n <= 24) return 7;
+  if (n <= 28) return 8;
+  return 9;
+}
+
+// Adjusted XP budget per character per adventuring day (DM Basic Rules v0.5, p. 57)
+function adventuringDayXp(playerLevel) {
+  const table = [
+    300, 600, 1200, 1700, 3500, 4000, 5000, 6000, 7500, 9000,
+    10500, 11500, 13500, 15000, 18000, 20000, 25000, 27000, 30000, 40000
+  ];
+  const idx = Math.max(0, Math.min(19, (playerLevel || 1) - 1));
+  return table[idx];
+}
+
+// Exact XP Thresholds by Character Level (DM Basic Rules v0.5, p. 56)
 function encounterDifficulty(playerLevel, crXp) {
-  let easy = 25, medium = 50, hard = 75, deadly = 100;
-  if (playerLevel === 2) [easy, medium, hard, deadly] = [50, 100, 150, 200];
-  else if (playerLevel === 3) [easy, medium, hard, deadly] = [75, 150, 225, 400];
-  else if (playerLevel === 4) [easy, medium, hard, deadly] = [125, 250, 375, 500];
-  else if (playerLevel >= 5) {
-    const extra = Math.max(0, playerLevel - 5);
-    easy = 250 + extra * 100;
-    medium = 500 + extra * 200;
-    hard = 750 + extra * 250;
-    deadly = 1100 + extra * 350;
-  }
+  const table = [
+    [25, 50, 75, 100], [50, 100, 150, 200], [75, 150, 225, 400], [125, 250, 375, 500],
+    [250, 500, 750, 1100], [300, 600, 900, 1400], [350, 750, 1100, 1700], [450, 900, 1400, 2100],
+    [550, 1100, 1600, 2400], [600, 1200, 1900, 2800], [800, 1600, 2400, 3600], [1000, 2000, 3000, 4500],
+    [1100, 2200, 3400, 5100], [1250, 2500, 3800, 5700], [1400, 2800, 4300, 6400], [1600, 3200, 4800, 7200],
+    [2000, 3900, 5900, 8800], [2100, 4200, 6300, 9500], [2400, 4900, 7300, 10900], [2800, 5700, 8500, 12700]
+  ];
+  const idx = Math.max(0, Math.min(19, (playerLevel || 1) - 1));
+  const [easy, medium, hard, deadly] = table[idx];
   const adjXp = Math.round(crXp * 1.5);
   if (adjXp >= deadly) return { label: "DEADLY", color: "var(--red)", adjXp };
   if (adjXp >= hard) return { label: "HARD", color: "var(--light-red)", adjXp };
@@ -918,11 +950,53 @@ function makeEnemy(name, size, monster_type, cr, ac, hp, attack_bonus, atk, dama
   });
 }
 
+function generateMarketStock(playerClass, hasSpells) {
+  const cls = String(playerClass || "").toLowerCase();
+  const stock = [
+    { name: "Healing Potion", price: 15, is_potion: true, sold: false, description: "Standard healing potion (2d4+9 HP).", magic_item: null },
+    { name: "Potion of Vitality", price: 45, is_potion: false, sold: false, description: "Restores full HP and 1 Hit Die.", magic_item: { name: "Potion of Vitality", kind: "Consumable", bonus: 0, requires_attunement: false, charges: 1, max_charges: 1, description: "Restores full HP and 1 Hit Die." } },
+    { name: "Ring of Protection", price: 85, is_potion: false, sold: false, description: "+1 to AC and saving throws while attuned.", magic_item: { name: "Ring of Protection", kind: "Ring", bonus: 1, requires_attunement: true, description: "+1 to AC and saving throws while attuned." } }
+  ];
+  const pushMagic = (price, item) => stock.push({ name: item.name, price, is_potion: false, sold: false, description: item.description, magic_item: item });
+  pushMagic(105, { name: "Ring of Evasion", kind: "Ring", bonus: 0, requires_attunement: true, charges: 3, max_charges: 3, description: "3 charges (regains 1d3/dawn). Turn a failed DEX save into a success." });
+  pushMagic(65, { name: "Bag of Holding", kind: "Wondrous", bonus: 0, requires_attunement: false, description: "Holds 500 lb / 64 cu ft inside (15 lb outside)." });
+
+  if (cls.includes("warrior") || cls.includes("fighter") || cls.includes("paladin")) {
+    pushMagic(110, { name: "+2 Greatsword", kind: "Weapon", bonus: 2, requires_attunement: false, description: "+2 to attack and damage rolls." });
+    pushMagic(95, { name: "+1 Plate Armor", kind: "Armor", bonus: 1, requires_attunement: false, description: "+1 to Armor Class." });
+    pushMagic(105, { name: "Gauntlets of Ogre Power", kind: "Wondrous", bonus: 2, requires_attunement: true, description: "+2 to weapon attack and damage while attuned." });
+  } else if (cls.includes("rogue")) {
+    pushMagic(110, { name: "+2 Shadowblade", kind: "Weapon", bonus: 2, requires_attunement: false, description: "+2 to attack and damage rolls." });
+    pushMagic(95, { name: "+1 Studded Leather", kind: "Armor", bonus: 1, requires_attunement: false, description: "+1 to Armor Class." });
+    pushMagic(80, { name: "Ring of Fire Resistance", kind: "Ring", bonus: 0, requires_attunement: true, resistance: "fire", description: "Resistance to fire damage while attuned." });
+    pushMagic(50, { name: "Keoghtom's Ointment", kind: "Consumable", bonus: 0, requires_attunement: false, charges: 3, max_charges: 3, description: "Restores 2d8+2 HP per dose." });
+  } else if (cls.includes("mage") || cls.includes("wizard") || cls.includes("sorcerer")) {
+    pushMagic(90, { name: "Wand of Magic Missiles", kind: "Wand", bonus: 0, requires_attunement: false, charges: 7, max_charges: 7, description: "1 charge fires 3 auto-hit darts (3d4+3 force dmg)." });
+    pushMagic(85, { name: "+1 Arcane Staff", kind: "Weapon", bonus: 1, requires_attunement: false, description: "+1 to attack and damage rolls." });
+    pushMagic(100, { name: "Amulet of Health", kind: "Wondrous", bonus: 10, requires_attunement: true, description: "+10 Max HP while attuned." });
+    pushMagic(50, { name: "Keoghtom's Ointment", kind: "Consumable", bonus: 0, requires_attunement: false, charges: 2, max_charges: 2, description: "Restores 2d8+2 HP per dose." });
+  } else if (cls.includes("cleric")) {
+    pushMagic(105, { name: "+2 Radiant Mace", kind: "Weapon", bonus: 2, requires_attunement: false, description: "+2 to attack and damage rolls." });
+    pushMagic(95, { name: "+1 Sacred Mail", kind: "Armor", bonus: 1, requires_attunement: false, description: "+1 to Armor Class." });
+    pushMagic(100, { name: "Amulet of Health", kind: "Wondrous", bonus: 10, requires_attunement: true, description: "+10 Max HP while attuned." });
+    pushMagic(85, { name: "Wand of Magic Missiles", kind: "Wand", bonus: 0, requires_attunement: false, charges: 5, max_charges: 7, description: "1 charge fires 3 auto-hit darts (3d4+3 force dmg)." });
+  } else if (hasSpells) {
+    pushMagic(90, { name: "Wand of Magic Missiles", kind: "Wand", bonus: 0, requires_attunement: false, charges: 7, max_charges: 7, description: "1 charge fires 3 auto-hit darts (3d4+3 force dmg)." });
+    pushMagic(95, { name: "Amulet of Health", kind: "Wondrous", bonus: 10, requires_attunement: true, description: "+10 Max HP while attuned." });
+    pushMagic(90, { name: "+1 Arcane Weapon", kind: "Weapon", bonus: 1, requires_attunement: false, description: "+1 to attack and damage rolls." });
+  } else {
+    pushMagic(105, { name: "+2 Adventurer's Blade", kind: "Weapon", bonus: 2, requires_attunement: false, description: "+2 to attack and damage rolls." });
+    pushMagic(95, { name: "+1 Brigandine", kind: "Armor", bonus: 1, requires_attunement: false, description: "+1 to Armor Class." });
+    pushMagic(100, { name: "Gauntlets of Ogre Power", kind: "Wondrous", bonus: 2, requires_attunement: true, description: "+2 to weapon attack and damage while attuned." });
+  }
+  return stock;
+}
+
 function generateMonster(floor, isBoss) {
   if (isBoss) {
     if (floor >= MAX_FLOORS) {
       return makeEnemy(
-        "Ash Warden (Young Green Dragon)", "Large", "Dragon", "8", 17, 92, 7, 11, "piercing", 90, 120,
+        "Ash Warden (Young Green Dragon)", "Large", "Dragon", "8", 18, 135, 8, 14, "piercing", 160, 250,
         "Emerald-ash scales gleam in the brazier light as the dragon coils around the vault.", true,
         {
           immunities: ["poison"],
@@ -980,22 +1054,43 @@ function generateMonster(floor, isBoss) {
       })
     ]);
   }
+  if (floor <= 4) {
+    return pick([
+      makeEnemy("Mummy", "Medium", "Undead", "3", 11, 48, 5, 9, "bludgeoning", 40, 38, "Linens smelling of myrrh unwrap around blackened fists.", false, { vulnerabilities: ["fire"], immunities: ["necrotic", "poison"], resistances: ["bludgeoning", "piercing", "slashing"] }),
+      makeEnemy("Hell Hound", "Medium", "Fiend", "3", 15, 42, 5, 8, "piercing", 40, 35, "A soot-black hound bares fangs glowing like hot coals.", false, {
+        immunities: ["fire"],
+        recharge: {
+          name: "Fire Breath", min_roll: 5, charged: true, save_stat: "DEX", save_dc: 12,
+          dice_count: 3, dice_sides: 6, damage_type: "fire",
+          description: "The hound inhales and unleashes a cone of searing flame!"
+        }
+      }),
+      makeEnemy("Wight", "Medium", "Undead", "3", 14, 42, 4, 7, "necrotic", 40, 40, "Cold eyes flare inside a hollow-cheeked helm.", false, { multiattack: 2, resistances: ["necrotic"], immunities: ["poison"] }),
+      makeEnemy("Troll", "Large", "Giant", "5", 15, 58, 7, 8, "slashing", 48, 45, "A lanky green troll snaps its jaws as wounds knit shut.", false, { multiattack: 2, regeneration: 6 })
+    ]);
+  }
+  const bonusHp = Math.max(0, floor - 6) * 8;
+  const bonusAtk = Math.floor(Math.max(0, floor - 6) / 2);
   return pick([
-    makeEnemy("Mummy", "Medium", "Undead", "3", 11, 48, 5, 9, "bludgeoning", 40, 38, "Linens smelling of myrrh unwrap around blackened fists.", false, { vulnerabilities: ["fire"], immunities: ["necrotic", "poison"], resistances: ["bludgeoning", "piercing", "slashing"] }),
-    makeEnemy("Hell Hound", "Medium", "Fiend", "3", 15, 42, 5, 8, "piercing", 40, 35, "A soot-black hound bares fangs glowing like hot coals.", false, {
-      immunities: ["fire"],
-      recharge: {
-        name: "Fire Breath", min_roll: 5, charged: true, save_stat: "DEX", save_dc: 12,
-        dice_count: 3, dice_sides: 6, damage_type: "fire",
-        description: "The hound inhales and unleashes a cone of searing flame!"
-      }
-    }),
-    makeEnemy("Wight", "Medium", "Undead", "3", 14, 42, 4, 7, "necrotic", 40, 40, "Cold eyes flare inside a hollow-cheeked helm.", false, { multiattack: 2, resistances: ["necrotic"], immunities: ["poison"] }),
-    makeEnemy("Troll", "Large", "Giant", "5", 15, 58, 7, 8, "slashing", 48, 45, "A lanky green troll snaps its jaws as wounds knit shut.", false, { multiattack: 2, regeneration: 6 })
+    makeEnemy("Stone Golem", "Large", "Construct", "10", 17, 68 + bonusHp, 7 + bonusAtk, 10 + bonusAtk, "bludgeoning", 62 + bonusHp, 60, "A carved granite colossus grinds forward, trembling the flagstones.", false, { multiattack: 2, immunities: ["poison", "psychic"] }),
+    makeEnemy("Chimera", "Large", "Monstrosity", "6", 14, 72 + bonusHp, 7 + bonusAtk, 10 + bonusAtk, "slashing", 68 + bonusHp, 70, "A lion-goat-dragon horror swoops down with snapping jaws and blazing breath.", false, { multiattack: 3, recharge: { name: "Fire Breath", min_roll: 5, charged: true, save_stat: "DEX", save_dc: 15, dice_count: 5, dice_sides: 6, damage_type: "fire", description: "The dragon head exhales a 15-foot cone of fire!" } }),
+    makeEnemy("Hydra", "Huge", "Monstrosity", "8", 15, 84 + bonusHp, 8 + bonusAtk, 9 + bonusAtk, "piercing", 78 + bonusHp, 80, "Five serpentine heads lunge from the gloom, snapping in unison.", false, { multiattack: 3, regeneration: 10 }),
+    makeEnemy("Wyvern", "Large", "Dragon", "6", 13, 70 + bonusHp, 7 + bonusAtk, 11 + bonusAtk, "poison", 66 + bonusHp, 66, "Leathery wings beat the damp air as a barbed tail curves overhead.", false, { multiattack: 2 }),
+    makeEnemy("Fire Elemental", "Large", "Elemental", "5", 14, 56 + bonusHp, 6 + bonusAtk, 9 + bonusAtk, "fire", 58 + bonusHp, 52, "A roaring pillar of living flame spills out of a cracked brazier.", false, { multiattack: 2, immunities: ["fire", "poison"], vulnerabilities: ["cold"] }),
+    makeEnemy("Vampire Spawn", "Medium", "Undead", "5", 15, 58 + bonusHp, 6 + bonusAtk, 8 + bonusAtk, "necrotic", 60 + bonusHp, 58, "A pale aristocrat drops from the vaulted rafters with crimson eyes.", false, { multiattack: 2, regeneration: 6, resistances: ["necrotic"] }),
+    makeEnemy("Frost Giant", "Huge", "Giant", "7", 15, 74 + bonusHp, 8 + bonusAtk, 12 + bonusAtk, "slashing", 70 + bonusHp, 68, "Hoarfrost explodes off a towering giant hoisting a rune-etched greataxe.", false, { immunities: ["cold"] })
   ]);
 }
 
-function generateFloor(floor) {
+function generateFloor(floor, playerClass = "Warrior", hasSpells = false) {
+  if (floor === MARKET_FLOOR) {
+    return [
+      { id: 0, title: "Floor 5 — Crossroads Entrance", description: "Lanterns glow warm amber. For once, the dungeon smells of spiced tea and oiled leather.", exits: { east: 1 }, encounter: { Empty: "A wooden signpost reads: 'Bazaar East — Rest & Resupply before the Deep Halls.'" }, visited: true },
+      { id: 1, title: "NPC Marketplace", description: "Vaelen the Reliquary Broker spreads velvet cloths lined with gear matched to your calling.", exits: { west: 0, north: 2, east: 3 }, encounter: { Market: { merchant: "Vaelen the Reliquary Broker", stock: generateMarketStock(playerClass, hasSpells) } }, visited: false },
+      { id: 2, title: "Wayfarer's Shrine", description: "A quiet sanctuary basin hums with soft golden light.", exits: { south: 1 }, encounter: { Shrine: { heal_amount: 35, used: false } }, visited: false },
+      { id: 3, title: "Floor 5 Descent", description: "Heavy iron stairs plunge down into colder, deeper stone.", exits: { west: 1 }, encounter: { Stairs: { next_floor: floor + 1 } }, visited: false }
+    ];
+  }
   const titles = ["Torchlit Threshold", "Sunken Watchroom", "Reliquary Alcove", "Fountain of Cinders", "Collapsed Gallery", "Whispering Cistern", "Charred Armory", "Hollow Ossuary", "Mossy Cloister", "Vault of Echoes"];
   const descriptions = [
     "Rain drips down mossy flagstones while iron sconces flicker.",
@@ -1022,10 +1117,28 @@ function generateFloor(floor) {
       visited: id === 0
     });
   }
+  const coords = [[0, 0]];
+  const occupied = new Set(["0,0"]);
+  const dirs = ["north", "south", "east", "west"];
   for (let i = 1; i < total; i++) {
-    const dir = i % 2 === 0 ? "north" : "east";
-    rooms[i - 1].exits[dir] = i;
-    rooms[i].exits[oppositeDir(dir)] = i - 1;
+    const candidates = [];
+    for (let parentId = 0; parentId < i; parentId++) {
+      const [px, py] = coords[parentId];
+      for (const dir of dirs) {
+        const [dx, dy] = dirDelta(dir);
+        const nx = px + dx;
+        const ny = py + dy;
+        const key = `${nx},${ny}`;
+        if (!occupied.has(key)) {
+          candidates.push([parentId, dir, nx, ny, key]);
+        }
+      }
+    }
+    const [parentId, dir, nx, ny, key] = pick(candidates);
+    rooms[parentId].exits[dir] = i;
+    rooms[i].exits[oppositeDir(dir)] = parentId;
+    coords.push([nx, ny]);
+    occupied.add(key);
   }
   const last = total - 1;
   if (floor >= MAX_FLOORS) {
@@ -1182,10 +1295,10 @@ function computeMaxFloors() {
   return Math.max(MAX_FLOORS, ...customKeys, ...bundledKeys);
 }
 
-function initGame(useCustomMaps = true, profileKey = "warrior") {
+function initGame(useCustomMaps = false, profileKey = "warrior") {
   const player = makePlayerFromProfile(profileKey);
   const floor1Entry = useCustomMaps ? getFloorMap(1) : null;
-  const rooms = floor1Entry ? floor1Entry.map.rooms : generateFloor(1);
+  const rooms = floor1Entry ? floor1Entry.map.rooms : generateFloor(1, player.class, player.spells.length > 0);
   if (floor1Entry) player.current_room = floor1Entry.map.start_room || 0;
   const maxFloors = computeMaxFloors();
   app = {
@@ -1195,7 +1308,7 @@ function initGame(useCustomMaps = true, profileKey = "warrior") {
     victory: false
   };
   pushLog(`[DM] Welcome, ${player.name} (${player.class}). Descend ${app.state.max_floors} floors and defeat the Ash Warden!`, "Cyan");
-  pushLog(`[DM] Upgraded with DM Basic Rules v0.3 (AC, d20+bonus, CR difficulty, magic items, short rests).`, "Gray");
+  pushLog(`[DM] Upgraded with DM Basic Rules v0.5 (exact XP tables, CR 0-30, expanded bestiary & magic items).`, "Gray");
   if (floor1Entry) {
     const label = floor1Entry.source === "custom" ? "custom imported" : "bundled";
     pushLog(`[DM] Loaded ${label} Floor 1 (${rooms.length} rooms).`, "Green");
@@ -1226,6 +1339,9 @@ function logCurrentRoom() {
     pushLog(enc.Shrine.used ? "[DM] The shrine basin is cold and spent." : "[DM] A healing shrine hums softly. Tap Pray.", enc.Shrine.used ? "DarkGray" : "Green");
   } else if (enc.Stairs) {
     pushLog(`[DM] Stairs lead down to Floor ${enc.Stairs.next_floor}. Tap Descend.`, "Cyan");
+  } else if (enc.Market) {
+    const avail = (enc.Market.stock || []).filter(i => !i.sold).length;
+    pushLog(`[DM] ${enc.Market.merchant} is open for trade (${avail} item(s) available). Tap Shop or type 'buy <number|name>'.`, "Yellow");
   } else if (enc.Monster) {
     const e = ensureEnemyDefaults(enc.Monster);
     if (e.hp > 0) {
@@ -1426,7 +1542,7 @@ function runCmd(raw) {
         "attack - d20+bonus vs AC | spells / cast <spell> | heal - Potion",
         "rest - Short Rest (spend Hit Die, recharge wands)",
         "inv - Magic items | attune <item> / unattune <item> (max 3) | use <item>",
-        "loot - Treasure | pray - Shrine | descend - Next floor",
+        "loot - Treasure | pray - Shrine | shop / buy <item> (Floor 5) | descend - Next floor",
         "save / load | maps / mapbuilder | profiles / loadprofile <class> / classbuilder | reset"
       ].forEach(line => pushLog(`  ${line}`, "Cyan"));
       break;
@@ -1647,7 +1763,7 @@ function runCmd(raw) {
           pushLog(`[DM] Descended to ${label} Floor ${nextFloor}!`, "Cyan");
         } else {
           p.current_room = 0;
-          app.state.rooms = generateFloor(nextFloor);
+          app.state.rooms = generateFloor(nextFloor, p.class, (p.spells || []).length > 0);
           pushLog(`[DM] Descended to Floor ${nextFloor}!`, "Cyan");
         }
         logCurrentRoom();
@@ -1670,6 +1786,46 @@ function runCmd(raw) {
         pushLog("[DM] Already at full HP.", "Yellow");
       }
       break;
+    case "shop":
+    case "market":
+    case "wares":
+      if (room.encounter.Market) {
+        const m = room.encounter.Market;
+        pushLog(`[DM] ${m.merchant} — Class wares for ${p.class} (Your Gold: ${p.gold}g):`, "Cyan");
+        (m.stock || []).forEach((it, idx) => {
+          const status = it.sold ? " [SOLD]" : ` ${it.price}g`;
+          pushLog(`  ${idx + 1}. ${it.name}${status} — ${it.description}`, it.sold ? "DarkGray" : "White");
+        });
+        pushLog("  Tap Shop or type 'buy <number or name>' to purchase.", "Yellow");
+      } else {
+        pushLog(`[DM] No marketplace here. The NPC Marketplace is on Floor ${MARKET_FLOOR}.`, "Yellow");
+      }
+      break;
+    case "buy": {
+      if (!rest) { pushLog("[DM] Usage: buy <item number or name> (type 'shop' to browse)", "Yellow"); break; }
+      if (!room.encounter.Market) {
+        pushLog(`[DM] No marketplace here. Visit Floor ${MARKET_FLOOR}!`, "Yellow");
+        break;
+      }
+      const stock = room.encounter.Market.stock || [];
+      const q = rest.toLowerCase();
+      let idx = -1;
+      if (/^\d+$/.test(q)) {
+        const n = parseInt(q, 10) - 1;
+        if (n >= 0 && n < stock.length) idx = n;
+      }
+      if (idx === -1) idx = stock.findIndex(it => it.name.toLowerCase().includes(q));
+      if (idx === -1) { pushLog(`[DM] No ware matching '${rest}'. Type 'shop' to list items.`, "Yellow"); break; }
+      const item = stock[idx];
+      if (item.sold) { pushLog(`[DM] '${item.name}' is already sold out.`, "Yellow"); break; }
+      if (p.gold < item.price) { pushLog(`[DM] Not enough gold for '${item.name}' (need ${item.price}g, have ${p.gold}g).`, "Yellow"); break; }
+      p.gold -= item.price;
+      item.sold = true;
+      if (item.is_potion) p.potions += 1;
+      else if (item.magic_item) p.inventory.push(deepClone(item.magic_item));
+      pushLog(`[DM] Bought ${item.name} for ${item.price}g! (Remaining gold: ${p.gold}g)`, "Green");
+      break;
+    }
     case "loot":
       p.turns += 1;
       if (room.encounter.Treasure) {
@@ -1835,6 +1991,7 @@ function renderMap() {
         } else if (r.encounter.Treasure) { sym = "[$]"; color = COLORS.Yellow; }
         else if (r.encounter.Shrine && !r.encounter.Shrine.used) { sym = "[+]"; color = COLORS.Green; }
         else if (r.encounter.Stairs) { sym = "[&gt;]"; color = COLORS.Cyan; }
+        else if (r.encounter.Market) { sym = "[S]"; color = COLORS.Yellow; }
 
         html += `<span style="color:${color};font-weight:${isCurr ? "700" : "400"}">${sym}</span>`;
         if (r.exits.east !== undefined && posToId[`${x + 1},${y}`] !== undefined) {
@@ -1912,6 +2069,7 @@ function render() {
   document.getElementById("btnHeal").disabled = p.potions <= 0 || p.hp >= p.max_hp || app.game_over;
   document.getElementById("btnLoot").disabled = !room.encounter.Treasure || app.game_over;
   document.getElementById("btnPray").disabled = !(room.encounter.Shrine && !room.encounter.Shrine.used) || app.game_over;
+  document.getElementById("btnShop").disabled = !room.encounter.Market || app.game_over;
   document.getElementById("btnDescend").disabled = !room.encounter.Stairs || app.game_over;
   document.getElementById("btnRest").disabled = hasFoe || app.game_over;
 
@@ -1950,6 +2108,41 @@ function openSpellsModal() {
     row.appendChild(btn);
     body.appendChild(row);
   });
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function openShopModal() {
+  const p = app.state.player;
+  const room = app.state.rooms[p.current_room];
+  document.getElementById("modalBox").classList.remove("wide");
+  document.getElementById("modalTitle").textContent = `NPC Marketplace — Gold: ${p.gold}g`;
+  const body = document.getElementById("modalBody");
+  body.innerHTML = "";
+  if (!room.encounter.Market) {
+    const empty = document.createElement("div");
+    empty.className = "modal-item";
+    empty.innerHTML = `<div class="modal-item-meta">No marketplace here. Visit the NPC Marketplace on Floor ${MARKET_FLOOR}!</div>`;
+    body.appendChild(empty);
+  } else {
+    const m = room.encounter.Market;
+    const hdr = document.createElement("div");
+    hdr.className = "modal-item-meta";
+    hdr.textContent = `${m.merchant} — Class wares for ${p.class}`;
+    body.appendChild(hdr);
+    (m.stock || []).forEach((it, idx) => {
+      const row = document.createElement("div");
+      row.className = "modal-item";
+      const badge = it.sold ? `<span class="tag-pill" style="color:var(--muted)">SOLD</span>` : `<span class="tag-pill">${it.price}g</span>`;
+      row.innerHTML = `<div><strong>${it.name}</strong>${badge}<div class="modal-item-meta">${it.description}</div></div>`;
+      const btn = document.createElement("button");
+      btn.className = it.sold ? "" : "good";
+      btn.textContent = it.sold ? "Sold" : "Buy";
+      btn.disabled = it.sold || p.gold < it.price;
+      btn.onclick = () => { runCmd(`buy ${idx + 1}`); openShopModal(); };
+      row.appendChild(btn);
+      body.appendChild(row);
+    });
+  }
   document.getElementById("modalBackdrop").classList.add("open");
 }
 
@@ -2397,6 +2590,7 @@ function mbRoomSymbol(room, isStart) {
   if (e.Treasure) return { sym: "$", color: "var(--yellow)" };
   if (e.Shrine) return { sym: "+", color: "var(--green)" };
   if (e.Stairs) return { sym: ">", color: "var(--cyan)" };
+  if (e.Market) return { sym: "S", color: "var(--yellow)" };
   return { sym: ".", color: "var(--muted)" };
 }
 
@@ -2463,6 +2657,7 @@ function mbSetEncounterType(type) {
   else if (type === "Treasure") room.encounter = { Treasure: { gold: 25, potion: true, note: "You pry open a brass-bound strongbox." } };
   else if (type === "Shrine") room.encounter = { Shrine: { heal_amount: 16, used: false } };
   else if (type === "Stairs") room.encounter = { Stairs: { next_floor: Number(mbState.floor) + 1 } };
+  else if (type === "Market") room.encounter = { Market: { merchant: "Vaelen the Reliquary Broker", stock: generateMarketStock(app ? app.state.player.class : "Warrior", app ? (app.state.player.spells || []).length > 0 : false) } };
   else if (type === "Monster") {
     room.encounter = { Monster: makeEnemy("Goblin", "Small", "Humanoid", "1/4", 15, 10, 4, 5, "slashing", 18, 12, "A twitchy goblin brandishes a notched scimitar!", false) };
   }
@@ -2490,7 +2685,8 @@ function renderMapBuilder() {
   const encType = room.encounter.Monster ? "Monster"
     : room.encounter.Treasure ? "Treasure"
     : room.encounter.Shrine ? "Shrine"
-    : room.encounter.Stairs ? "Stairs" : "Empty";
+    : room.encounter.Stairs ? "Stairs"
+    : room.encounter.Market ? "Market" : "Empty";
 
   let gridHtml = "";
   for (let y = 0; y < MB_ROWS; y++) {
@@ -2529,6 +2725,10 @@ function renderMapBuilder() {
   } else if (encType === "Stairs") {
     const st = room.encounter.Stairs;
     encHtml = `<label class="b-field">Next Floor<input class="b-input" type="number" min="1" value="${st.next_floor || mbState.floor + 1}" oninput="mbState.grid[mbState.selectedKey].encounter.Stairs.next_floor=Math.max(1,Number(this.value)||1)" /></label>`;
+  } else if (encType === "Market") {
+    const mk = room.encounter.Market;
+    encHtml = `<label class="b-field">Merchant Name<input class="b-input" value="${escapeAttr(mk.merchant || "Vaelen the Reliquary Broker")}" oninput="mbState.grid[mbState.selectedKey].encounter.Market.merchant=this.value" /></label>
+    <div class="modal-item-meta">Stock automatically matches the player's class (${(mk.stock || []).length} wares preloaded).</div>`;
   } else if (encType === "Monster") {
     const m = ensureEnemyDefaults(room.encounter.Monster);
     encHtml = `<div class="b-row2">
@@ -2590,7 +2790,7 @@ function renderMapBuilder() {
       <label class="b-field">Title<input class="b-input" value="${escapeAttr(room.title)}" oninput="mbState.grid[mbState.selectedKey].title=this.value" /></label>
       <label class="b-field">Description<textarea class="b-textarea" oninput="mbState.grid[mbState.selectedKey].description=this.value">${escapeAttr(room.description)}</textarea></label>
       <div class="b-field">Two-Way Exits<div class="b-exit-grid">${exitBtn("north", "N")}${exitBtn("south", "S")}${exitBtn("east", "E")}${exitBtn("west", "W")}</div></div>
-      <label class="b-field">Encounter Type<select class="b-select" onchange="mbSetEncounterType(this.value)">${["Empty", "Monster", "Treasure", "Shrine", "Stairs"].map(t => `<option ${encType === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="b-field">Encounter Type<select class="b-select" onchange="mbSetEncounterType(this.value)">${["Empty", "Monster", "Treasure", "Shrine", "Stairs", "Market"].map(t => `<option ${encType === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       ${encHtml}
     </div>
 
@@ -2796,7 +2996,7 @@ function forceCloseModal() {
   document.getElementById("modalBox").classList.remove("wide");
 }
 
-initGame(true, "warrior");
+initGame(false, "warrior");
 </script>
 </body>
 </html>

@@ -680,6 +680,15 @@ const BUNDLED_FLOORS = {
       { id: 1, title: "empty room", description: "Flickering sconces cast long shadows over damp stone.", exits: { south: 2 }, encounter: { Empty: "Cold air drifts from a nearby corridor." }, visited: false },
       { id: 2, title: "goblin  layer", description: "Flickering sconces cast long shadows over damp stone. There fire in meddle of room.", exits: { north: 1, west: 0 }, encounter: { Monster: { name: "Goblin", hp: 16, max_hp: 16, atk: 5, xp_reward: 18, gold_reward: 12, intro: "A twitchy goblin brandishes a notched scimitar!", is_boss: false, ac: 15, attack_bonus: 4, cr: "1/4", cr_xp: 50, monster_type: "Humanoid", size: "Small", damage_type: "slashing" } }, visited: false }
     ]
+  },
+  3: {
+    floor: 3,
+    start_room: 0,
+    rooms: [
+      { id: 0, title: "Floor 3 Entrance", description: "Flickering sconces cast long shadows over damp stone.", exits: { east: 2 }, encounter: { Empty: "Cold air drifts from a nearby corridor." }, visited: true },
+      { id: 1, title: "empty room", description: "Flickering sconces cast long shadows over damp stone.", exits: { south: 2 }, encounter: { Empty: "Cold air drifts from a nearby corridor." }, visited: false },
+      { id: 2, title: "goblin  layer", description: "Flickering sconces cast long shadows over damp stone. There fire in meddle of room.", exits: { north: 1, west: 0 }, encounter: { Monster: { name: "Goblin", hp: 16, max_hp: 16, atk: 5, xp_reward: 18, gold_reward: 12, intro: "A twitchy goblin brandishes a notched scimitar!", is_boss: false, ac: 15, attack_bonus: 4, cr: "1/4", cr_xp: 50, monster_type: "Humanoid", size: "Small", damage_type: "slashing" } }, visited: false }
+    ]
   }
 };
 
